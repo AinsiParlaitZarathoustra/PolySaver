@@ -2,20 +2,18 @@
 // Copyright (C) 2026 PolySaver contributors
 
 import React, { useState, useCallback, useEffect } from 'react';
+import { Download, Loader2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
-  DialogTitle,
   DialogContent,
-  DialogActions,
-  Typography,
-  Button,
-  Box,
-  LinearProgress,
-  Alert,
-  CircularProgress,
-} from '@mui/material';
-import SystemUpdateAltIcon from '@mui/icons-material/SystemUpdateAlt';
-import { useTranslation } from 'react-i18next';
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Progress } from '@/components/ui/progress';
 import type { IpcClient } from '../ipc/client';
 import type { UpdateInfo } from '../ipc/contracts';
 import { extractWhatsNew, type WhatsNew } from '../utils/releaseNotes';
@@ -110,102 +108,105 @@ export const UpdatePromptDialog: React.FC<UpdatePromptDialogProps> = ({
   return (
     <Dialog
       open={open}
-      onClose={isDownloading ? undefined : onClose}
-      maxWidth="sm"
-      fullWidth
-      aria-labelledby="update-prompt-dialog-title"
-      PaperProps={{
-        sx: {
-          borderRadius: 3,
-          p: 1,
-        },
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && !isDownloading) {
+          onClose();
+        }
       }}
     >
-      <DialogTitle
-        id="update-prompt-dialog-title"
-        sx={{ display: 'flex', alignItems: 'center', gap: 1.5, pb: 1 }}
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-[85vh] flex flex-col rounded-2xl sm:max-w-lg"
+        aria-describedby={undefined}
       >
-        <SystemUpdateAltIcon color="success" />
-        <Typography variant="h6" component="h2" sx={{ fontWeight: 700 }}>
-          {title}
-        </Typography>
-      </DialogTitle>
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2.5 text-lg font-bold">
+            <Download className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <span>{title}</span>
+          </DialogTitle>
+        </DialogHeader>
 
-      <DialogContent sx={{ pb: 1 }}>
-        {notesLoading ? (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, my: 2 }}>
-            <CircularProgress size={18} />
-            <Typography variant="body2" color="text.secondary">
-              {t('help.updater.notesLoading')}
-            </Typography>
-          </Box>
-        ) : hasNotes && whatsNew ? (
-          <Box sx={{ mb: 2 }}>
-            <ReleaseNotes blocks={whatsNew.blocks} />
-          </Box>
-        ) : (
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {t('help.updater.updateAvailablePrompt')}
-          </Typography>
-        )}
+        <div className="flex-1 overflow-y-auto py-1">
+          {notesLoading ? (
+            <div className="my-4 flex items-center gap-2.5 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>{t('help.updater.notesLoading')}</span>
+            </div>
+          ) : hasNotes && whatsNew ? (
+            <div className="mb-4">
+              <ReleaseNotes blocks={whatsNew.blocks} />
+            </div>
+          ) : (
+            <p className="mb-4 text-sm text-muted-foreground">
+              {t('help.updater.updateAvailablePrompt')}
+            </p>
+          )}
 
-        {hasActiveDownloads && !isReadyToRestart && (
-          <Alert severity="warning" sx={{ mb: 2 }}>
-            {t('help.updater.activeDownloadsWarning')}
-          </Alert>
-        )}
+          {hasActiveDownloads && !isReadyToRestart && (
+            <Alert className="mb-3 border-amber-500/50 bg-amber-500/10 text-amber-800 dark:text-amber-200">
+              <AlertDescription>{t('help.updater.activeDownloadsWarning')}</AlertDescription>
+            </Alert>
+          )}
 
-        {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {error}
-          </Alert>
-        )}
+          {error && (
+            <Alert variant="destructive" className="mb-3">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
 
-        {isDownloading && (
-          <Box sx={{ my: 1 }}>
-            <Typography variant="caption" sx={{ fontWeight: 600, display: 'block', mb: 0.5 }}>
-              {t('help.updater.downloadingUpdate')}
-            </Typography>
-            <LinearProgress
-              variant={downloadProgress !== null ? 'determinate' : 'indeterminate'}
-              value={downloadProgress ?? 0}
-              sx={{ borderRadius: 1, height: 8 }}
-            />
-            {downloadProgress !== null && (
-              <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
-                {downloadProgress}%
-              </Typography>
-            )}
-          </Box>
-        )}
+          {isDownloading && (
+            <div className="my-2 space-y-1.5">
+              <p className="text-xs font-semibold text-foreground">
+                {t('help.updater.downloadingUpdate')}
+              </p>
+              <Progress
+                value={downloadProgress ?? 0}
+                indeterminate={downloadProgress === null}
+                className="h-2"
+              />
+              {downloadProgress !== null && (
+                <p className="text-xs text-muted-foreground">{downloadProgress}%</p>
+              )}
+            </div>
+          )}
 
-        {isReadyToRestart && (
-          <Alert severity="success" sx={{ my: 1 }}>
-            {t('help.updater.updateInstalled')}
-          </Alert>
-        )}
-      </DialogContent>
+          {isReadyToRestart && (
+            <Alert className="my-2 border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200">
+              <AlertDescription>{t('help.updater.updateInstalled')}</AlertDescription>
+            </Alert>
+          )}
+        </div>
 
-      <DialogActions sx={{ px: 3, pb: 2 }}>
-        {!isReadyToRestart ? (
-          <>
-            <Button onClick={onClose} disabled={isDownloading} color="inherit">
-              {t('help.updater.updateLater')}
-            </Button>
+        <DialogFooter>
+          {!isReadyToRestart ? (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={onClose}
+                disabled={isDownloading}
+              >
+                {t('help.updater.updateLater')}
+              </Button>
+              <Button
+                type="button"
+                onClick={handleInstall}
+                disabled={isDownloading || hasActiveDownloads}
+              >
+                {t('help.updater.updateNow')}
+              </Button>
+            </>
+          ) : (
             <Button
-              variant="contained"
-              onClick={handleInstall}
-              disabled={isDownloading || hasActiveDownloads}
+              type="button"
+              onClick={handleRestart}
+              className="w-full bg-emerald-600 text-white hover:bg-emerald-700"
             >
-              {t('help.updater.updateNow')}
+              {t('help.updater.restartNow')}
             </Button>
-          </>
-        ) : (
-          <Button variant="contained" color="success" onClick={handleRestart} fullWidth>
-            {t('help.updater.restartNow')}
-          </Button>
-        )}
-      </DialogActions>
+          )}
+        </DialogFooter>
+      </DialogContent>
     </Dialog>
   );
 };

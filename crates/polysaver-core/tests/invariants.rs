@@ -603,6 +603,7 @@ impl MediaDownloader for FakeDownloader {
             cookies_diagnostic: None,
             video_resolution: None,
             thumbnail_path: None,
+            subtitle_path: None,
         })
     }
 }
@@ -1546,6 +1547,7 @@ impl MediaDownloader for BlockingFakeDownloader {
             cookies_diagnostic: None,
             video_resolution: None,
             thumbnail_path: None,
+            subtitle_path: None,
         })
     }
 }
@@ -1722,6 +1724,7 @@ impl MediaDownloader for FlakyDownloader {
             cookies_diagnostic: None,
             video_resolution: None,
             thumbnail_path: None,
+            subtitle_path: None,
         })
     }
 }
@@ -1956,6 +1959,7 @@ impl MediaDownloader for StaleEngineDownloader {
             cookies_diagnostic: None,
             video_resolution: None,
             thumbnail_path: None,
+            subtitle_path: None,
         })
     }
 }
@@ -2315,6 +2319,7 @@ impl MediaDownloader for FallbackTo1080Downloader {
             cookies_diagnostic: None,
             video_resolution: Some(1080),
             thumbnail_path: None,
+            subtitle_path: None,
         })
     }
 }

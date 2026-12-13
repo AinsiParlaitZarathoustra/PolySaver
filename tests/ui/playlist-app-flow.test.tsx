@@ -140,7 +140,12 @@ describe('Sprint 5: playlist mode end-to-end (App wiring)', () => {
     expect(startDownload).not.toHaveBeenCalled();
 
     // Both videos show up individually in the queue, with a confirmation toast.
-    expect(await screen.findByText('Première vidéo')).toBeInTheDocument();
+    expect(
+      await screen.findAllByText('https://www.youtube.com/watch?v=first111'),
+    ).not.toHaveLength(0);
+    expect(
+      screen.getAllByText('https://www.youtube.com/watch?v=second222'),
+    ).not.toHaveLength(0);
     expect(screen.getByText('2 vidéos ajoutées à la file')).toBeInTheDocument();
   }, 20000);
 

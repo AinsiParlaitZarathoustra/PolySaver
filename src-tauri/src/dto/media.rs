@@ -14,6 +14,8 @@ pub struct StartDownloadRequestDto {
     pub url: String,
     pub preset: Option<DownloadPresetDto>,
     pub output_directory: Option<String>,
+    #[serde(default)]
+    pub subtitle_language: Option<String>,
 }
 
 /// Request DTO for downloading a selection of playlist entries.
@@ -241,6 +243,25 @@ impl From<polysaver_core::ports::PlaylistDetection> for PlaylistDetectionDto {
     }
 }
 
+/// Subtitle track option DTO in URL analysis response.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SubtitleTrackDto {
+    pub language_code: String,
+    pub name: String,
+    pub is_auto_generated: bool,
+}
+
+impl From<&polysaver_core::domain::SubtitleTrack> for SubtitleTrackDto {
+    fn from(track: &polysaver_core::domain::SubtitleTrack) -> Self {
+        Self {
+            language_code: track.language_code.clone(),
+            name: track.name.clone(),
+            is_auto_generated: track.is_auto_generated,
+        }
+    }
+}
+
 /// Dedicated explicit IPC response DTO for URL analysis.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -252,6 +273,9 @@ pub struct ProbeResultDto {
     pub uploader: Option<String>,
     pub formats: Vec<FormatOptionDto>,
     pub available_video_qualities: Vec<polysaver_core::domain::VideoQuality>,
+    /// Available subtitle tracks for a single video; always empty for playlists.
+    #[serde(default)]
+    pub available_subtitles: Vec<SubtitleTrackDto>,
     /// `single` or `playlist`.
     pub kind: polysaver_core::domain::MediaKind,
     /// Always empty for a single item (retro-compatible shape).
@@ -273,6 +297,11 @@ impl From<&polysaver_core::domain::ProbeResult> for ProbeResultDto {
             uploader: probe.uploader.clone(),
             formats: probe.formats.iter().map(FormatOptionDto::from).collect(),
             available_video_qualities: probe.available_video_qualities.clone(),
+            available_subtitles: probe
+                .available_subtitles
+                .iter()
+                .map(SubtitleTrackDto::from)
+                .collect(),
             kind: probe.kind,
             entries: probe.entries.iter().map(PlaylistEntryDto::from).collect(),
             playlist_total: probe.playlist_total,

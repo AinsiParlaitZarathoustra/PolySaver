@@ -18,10 +18,8 @@ vi.mock('../../src/ipc/events', () => {
     onDownloadWarning: noopUnlisten,
   };
 });
-import { ThemeProvider } from '@mui/material';
 import '../../src/i18n';
 import { setAppLanguage } from '../../src/i18n';
-import { createAppTheme } from '../../src/app/theme';
 import { Header } from '../../src/components/Header';
 import { UpdatePromptDialog } from '../../src/components/UpdatePromptDialog';
 import { App } from '../../src/app/App';
@@ -52,9 +50,7 @@ const RELEASE_BODY = [
 
 const update: UpdateInfo = { version: '2.7.0', currentVersion: '2.6.0' };
 
-const withTheme = (node: React.ReactNode) => (
-  <ThemeProvider theme={createAppTheme('light')}>{node}</ThemeProvider>
-);
+const withTheme = (node: React.ReactNode) => <>{node}</>;
 
 describe('extractWhatsNew', () => {
   it('keeps only what is new: no image, nothing from the download section on', () => {
@@ -121,7 +117,7 @@ describe('Header update button', () => {
     expect(buttons.indexOf(updateButton)).toBeLessThan(
       buttons.indexOf(screen.getByRole('button', { name: 'Aide et support' })),
     );
-    expect(screen.getByTestId('ArrowDownwardIcon')).toBeInTheDocument();
+    expect(updateButton.querySelector('svg')).toBeInTheDocument();
 
     await user.click(updateButton);
     expect(onOpenUpdate).toHaveBeenCalledTimes(1);

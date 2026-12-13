@@ -26,6 +26,8 @@ pub struct DownloadStreamRequest {
     pub preset: DownloadPreset,
     pub temp_dir: PathBuf,
     pub cancellation_token: Option<tokio_util::sync::CancellationToken>,
+    /// Optional subtitle language code to fetch alongside a single video.
+    pub subtitle_language: Option<String>,
 }
 
 /// JavaScript runtime passed to yt-dlp as `--js-runtimes <name>:<path>`.
@@ -69,6 +71,8 @@ pub struct DownloadedStreams {
     /// Small JPEG preview of the media, when the provider exposes one.
     /// Lives in the job temp directory: persist it before that is removed.
     pub thumbnail_path: Option<PathBuf>,
+    /// Downloaded subtitle file (SRT/VTT) when subtitles were requested for a single video.
+    pub subtitle_path: Option<PathBuf>,
 }
 
 use async_trait::async_trait;

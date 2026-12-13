@@ -2,7 +2,6 @@
 // Copyright (C) 2026 PolySaver contributors
 
 import React from 'react';
-import { Box, Typography } from '@mui/material';
 import type { InlineSpan, ReleaseNoteBlock } from '../utils/releaseNotes';
 
 /** Renders text runs only: release texts never inject markup into the app. */
@@ -31,33 +30,33 @@ export const ReleaseNotes: React.FC<{ blocks: ReleaseNoteBlock[] }> = ({ blocks 
   }
 
   return (
-    <Box sx={{ '& > *:first-of-type': { mt: 0 } }}>
+    <div className="space-y-1 [&>*:first-child]:mt-0">
       {groups.map((group, i) => {
         const first = group[0];
         if (first.kind === 'heading') {
           return (
-            <Typography key={i} variant="subtitle1" sx={{ fontWeight: 700, mt: 2, mb: 0.5 }}>
+            <h4 key={i} className="mt-4 mb-1 text-base font-bold text-foreground">
               <Spans spans={first.spans} />
-            </Typography>
+            </h4>
           );
         }
         if (first.kind === 'paragraph') {
           return (
-            <Typography key={i} variant="body2" sx={{ mb: 1 }}>
+            <p key={i} className="mb-2 text-sm text-foreground">
               <Spans spans={first.spans} />
-            </Typography>
+            </p>
           );
         }
         return (
-          <Box component="ul" key={i} sx={{ pl: 2.5, my: 0.5 }}>
+          <ul key={i} className="my-1 list-disc space-y-1.5 pl-5 text-sm text-foreground">
             {group.map((bullet, j) => (
-              <Typography component="li" variant="body2" key={j} sx={{ mb: 0.75 }}>
+              <li key={j}>
                 <Spans spans={bullet.spans} />
-              </Typography>
+              </li>
             ))}
-          </Box>
+          </ul>
         );
       })}
-    </Box>
+    </div>
   );
 };

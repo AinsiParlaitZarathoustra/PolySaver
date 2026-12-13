@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to publish, without the v prefix (for example 2.5.0)'
+        description: 'Version to publish, without the v prefix (for example 3.0.0)'
         required: true
         type: string
 
@@ -19,6 +19,10 @@ permissions:
   contents: read
 
 jobs:
+  # Stage 1 (all 5 jobs run in parallel at T=0, using 5 workers immediately):
+  # - validate: policy, SemVer, version consistency, signing secret, duplicate check
+  # - build-frontend: single Vite production build shared by every OS bundler
+  # - sidecars-*: per-OS yt-dlp + FFmpeg provisioning and verification
   validate:
     name: Validate release
     runs-on: ubuntu-24.04
@@ -27,9 +31,6 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
       # Policy guard: releases are published from the public `PolySaver` repository.
-      # This development repository holds no signing secret, so without this step a
-      # release attempt would fail later with a confusing "secret not configured"
-      # error instead of stating the actual policy.
       - name: Verify this repository publishes releases
         env:
           RELEASE_REPOSITORY: AinsiParlaitZarathoustra/PolySaver
@@ -110,11 +111,140 @@ jobs:
             exit 1
           fi
 
-  macos-arm64:
-    name: macOS Apple Silicon
-    needs: validate
+  build-frontend:
+    name: Build frontend bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: node-version.txt
+          cache: npm
+
+      - name: Install dependencies and build frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Upload frontend dist
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  sidecars-macos-arm64:
+    name: Sidecars (macOS ARM64)
     runs-on: macos-15
-    timeout-minutes: 180
+    timeout-minutes: 60
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Verify native runner
+        run: test "$(uname -m)" = "arm64"
+
+      - name: Cache native FFmpeg sidecars
+        id: cache-ffmpeg
+        uses: actions/cache@v6
+        with:
+          path: |
+            /tmp/polysaver_macos-aarch64_ffmpeg
+            /tmp/polysaver_macos-aarch64_ffprobe
+          key: polysaver-sidecars-macos-aarch64-ffmpeg-9.1-lame-3.100
+
+      - name: Install build tools on cache miss
+        if: steps.cache-ffmpeg.outputs.cache-hit != 'true'
+        run: brew install x264 pkg-config
+
+      - name: Prepare sidecars
+        run: bash scripts/prepare-sidecars.sh macos-aarch64
+
+      - name: Verify sidecar architecture
+        run: |
+          set -euo pipefail
+          for binary in yt-dlp ffmpeg ffprobe; do
+            lipo -archs "src-tauri/resources/bin/${binary}" | grep -qw arm64
+          done
+
+      - name: Upload macOS ARM64 sidecars
+        uses: actions/upload-artifact@v7
+        with:
+          name: sidecars-macos-arm64
+          path: src-tauri/resources/bin/
+          if-no-files-found: error
+          retention-days: 1
+
+  sidecars-windows-x64:
+    name: Sidecars (Windows x64)
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Prepare sidecars
+        run: bash scripts/prepare-sidecars.sh windows-x64
+
+      - name: Verify sidecars
+        run: |
+          set -euo pipefail
+          for binary in yt-dlp.exe ffmpeg.exe ffprobe.exe; do
+            test "$(head -c 2 "src-tauri/resources/bin/${binary}")" = "MZ"
+          done
+
+      - name: Upload Windows x64 sidecars
+        uses: actions/upload-artifact@v7
+        with:
+          name: sidecars-windows-x64
+          path: src-tauri/resources/bin/
+          if-no-files-found: error
+          retention-days: 1
+
+  sidecars-linux-x64:
+    name: Sidecars (Linux x64)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Prepare sidecars
+        run: bash scripts/prepare-sidecars.sh linux-x64
+
+      - name: Verify sidecar architecture
+        run: |
+          set -euo pipefail
+          for binary in yt-dlp ffmpeg ffprobe; do
+            file "src-tauri/resources/bin/${binary}" | grep -q 'x86-64'
+          done
+
+      - name: Upload Linux x64 sidecars
+        uses: actions/upload-artifact@v7
+        with:
+          name: sidecars-linux-x64
+          path: src-tauri/resources/bin/
+          if-no-files-found: error
+          retention-days: 1
+
+  # Stage 2 (5 platform bundler jobs fan out in parallel across workers;
+  # none of them install Node.js or rebuild the frontend):
+  macos-arm64:
+    name: Build macOS ARM64 (DMG + Updater)
+    needs:
+      - validate
+      - build-frontend
+      - sidecars-macos-arm64
+    runs-on: macos-15
+    timeout-minutes: 90
     permissions:
       contents: read
     env:
@@ -129,12 +259,6 @@ jobs:
       - name: Verify native runner
         run: test "$(uname -m)" = "arm64"
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: node-version.txt
-          cache: npm
-
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -146,33 +270,32 @@ jobs:
         with:
           key: release-aarch64-apple-darwin
 
-      - name: Cache native sidecars
-        uses: actions/cache@v6
+      - name: Install Tauri CLI
+        uses: taiki-e/install-action@v2
         with:
-          path: |
-            /tmp/polysaver_macos-aarch64_ffmpeg
-            /tmp/polysaver_macos-aarch64_ffprobe
-          key: polysaver-sidecars-macos-aarch64-ffmpeg-9.0.1-lame-3.100
+          tool: tauri-cli@2
 
-      - name: Install dependencies
-        run: |
-          brew install x264 pkg-config
-          npm ci
+      - name: Download frontend dist
+        uses: actions/download-artifact@v8
+        with:
+          name: frontend-dist
+          path: dist
 
-      - name: Prepare sidecars
-        run: bash scripts/prepare-sidecars.sh macos-aarch64
+      - name: Download macOS ARM64 sidecars
+        uses: actions/download-artifact@v8
+        with:
+          name: sidecars-macos-arm64
+          path: src-tauri/resources/bin
 
-      - name: Verify sidecar architecture
-        run: |
-          set -euo pipefail
-          for binary in yt-dlp ffmpeg ffprobe; do
-            lipo -archs "src-tauri/resources/bin/${binary}" | grep -qw arm64
-          done
+      - name: Restore sidecar executable permissions
+        run: chmod +x src-tauri/resources/bin/yt-dlp src-tauri/resources/bin/ffmpeg src-tauri/resources/bin/ffprobe
 
       - name: Build application, DMG and updater
         env:
           APPLE_SIGNING_IDENTITY: '-'
-        run: npx @tauri-apps/cli build --target "${TARGET}" --bundles dmg,app
+        run: |
+          printf '{"build":{"beforeBuildCommand":""}}\n' > tauri.ci.conf.json
+          cargo tauri build --target "${TARGET}" --bundles dmg,app --config tauri.ci.conf.json
 
       - name: Stage verified macOS ARM64 assets
         run: |
@@ -206,11 +329,18 @@ jobs:
           if-no-files-found: error
           retention-days: 2
 
-  windows:
-    name: Windows x64
-    needs: validate
+  windows-bundle:
+    name: Build Windows x64 (${{ matrix.bundle }})
+    needs:
+      - validate
+      - build-frontend
+      - sidecars-windows-x64
     runs-on: windows-2025
-    timeout-minutes: 120
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        bundle: [nsis, msi]
     permissions:
       contents: read
     defaults:
@@ -218,18 +348,13 @@ jobs:
         shell: bash
     env:
       TARGET: x86_64-pc-windows-msvc
+      BUNDLE: ${{ matrix.bundle }}
       RELEASE_VERSION: ${{ needs.validate.outputs.version }}
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: node-version.txt
-          cache: npm
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -242,53 +367,66 @@ jobs:
         with:
           key: release-x86_64-pc-windows-msvc
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install Tauri CLI
+        uses: taiki-e/install-action@v2
+        with:
+          tool: tauri-cli@2
 
-      - name: Prepare sidecars
-        run: bash scripts/prepare-sidecars.sh windows-x64
+      - name: Download frontend dist
+        uses: actions/download-artifact@v8
+        with:
+          name: frontend-dist
+          path: dist
 
-      - name: Verify sidecars
+      - name: Download Windows x64 sidecars
+        uses: actions/download-artifact@v8
+        with:
+          name: sidecars-windows-x64
+          path: src-tauri/resources/bin
+
+      - name: Build Windows ${{ matrix.bundle }} bundle and updater signature
         run: |
-          set -euo pipefail
-          for binary in yt-dlp.exe ffmpeg.exe ffprobe.exe; do
-            test "$(head -c 2 "src-tauri/resources/bin/${binary}")" = "MZ"
-          done
+          printf '{"build":{"beforeBuildCommand":""}}\n' > tauri.ci.conf.json
+          cargo tauri build --target "${TARGET}" --bundles "${BUNDLE}" --config tauri.ci.conf.json
 
-      - name: Build EXE, MSI and updater signatures
-        run: npx @tauri-apps/cli build --target "${TARGET}" --bundles nsis,msi
-
-      - name: Stage verified Windows assets
+      - name: Stage verified Windows ${{ matrix.bundle }} assets
         run: |
           set -euo pipefail
           bundle_root="target/${TARGET}/release/bundle"
-          exe_path="$(find "${bundle_root}/nsis" -maxdepth 1 -type f -name '*.exe' | head -n 1)"
-          msi_path="$(find "${bundle_root}/msi" -maxdepth 1 -type f -name '*.msi' | head -n 1)"
+          mkdir -p release-out
 
-          for path in "${exe_path}" "${exe_path}.sig" "${msi_path}" "${msi_path}.sig"; do
+          if [ "${BUNDLE}" = "nsis" ]; then
+            asset_path="$(find "${bundle_root}/nsis" -maxdepth 1 -type f -name '*.exe' | head -n 1)"
+            out_name="PolySaver_${RELEASE_VERSION}_Windows_x64_Setup.exe"
+          else
+            asset_path="$(find "${bundle_root}/msi" -maxdepth 1 -type f -name '*.msi' | head -n 1)"
+            out_name="PolySaver_${RELEASE_VERSION}_Windows_x64.msi"
+          fi
+
+          for path in "${asset_path}" "${asset_path}.sig"; do
             if [ -z "${path}" ] || [ ! -s "${path}" ]; then
-              echo "::error::Missing Windows release asset: ${path}"
+              echo "::error::Missing Windows ${BUNDLE} release asset: ${path}"
               exit 1
             fi
           done
 
-          mkdir -p release-out
-          cp "${exe_path}" "release-out/PolySaver_${RELEASE_VERSION}_Windows_x64_Setup.exe"
-          cp "${exe_path}.sig" "release-out/PolySaver_${RELEASE_VERSION}_Windows_x64_Setup.exe.sig"
-          cp "${msi_path}" "release-out/PolySaver_${RELEASE_VERSION}_Windows_x64.msi"
-          cp "${msi_path}.sig" "release-out/PolySaver_${RELEASE_VERSION}_Windows_x64.msi.sig"
+          cp "${asset_path}" "release-out/${out_name}"
+          cp "${asset_path}.sig" "release-out/${out_name}.sig"
 
-      - name: Upload Windows assets
+      - name: Upload Windows ${{ matrix.bundle }} assets
         uses: actions/upload-artifact@v7
         with:
-          name: release-windows-x64
+          name: release-windows-${{ matrix.bundle }}
           path: release-out/*
           if-no-files-found: error
           retention-days: 2
 
-  linux:
-    name: Linux x64
-    needs: validate
+  linux-bundle:
+    name: Build Linux x64 (${{ matrix.bundle }})
+    needs:
+      - validate
+      - build-frontend
+      - sidecars-linux-x64
     # ubuntu-22.04 is kept on purpose: it is the oldest runner still available and
     # therefore the floor for the glibc version our AppImage/deb are built against
     # (22.04 ships glibc 2.35, while 24.04 ships 2.39 and would break older distros).
@@ -297,11 +435,16 @@ jobs:
     # job into a `debian:12` (or `ubuntu:22.04`) container running on ubuntu-24.04
     # to keep producing the same compatible binaries.
     runs-on: ubuntu-22.04
-    timeout-minutes: 120
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        bundle: [appimage, deb]
     permissions:
       contents: read
     env:
       TARGET: x86_64-unknown-linux-gnu
+      BUNDLE: ${{ matrix.bundle }}
       RELEASE_VERSION: ${{ needs.validate.outputs.version }}
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -324,12 +467,6 @@ jobs:
             wget \
             xdg-utils
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: node-version.txt
-          cache: npm
-
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -341,56 +478,72 @@ jobs:
         with:
           key: release-x86_64-unknown-linux-gnu
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install Tauri CLI
+        uses: taiki-e/install-action@v2
+        with:
+          tool: tauri-cli@2
 
-      - name: Prepare sidecars
-        run: bash scripts/prepare-sidecars.sh linux-x64
+      - name: Download frontend dist
+        uses: actions/download-artifact@v8
+        with:
+          name: frontend-dist
+          path: dist
 
-      - name: Verify sidecar architecture
+      - name: Download Linux x64 sidecars
+        uses: actions/download-artifact@v8
+        with:
+          name: sidecars-linux-x64
+          path: src-tauri/resources/bin
+
+      - name: Restore sidecar executable permissions
+        run: chmod +x src-tauri/resources/bin/yt-dlp src-tauri/resources/bin/ffmpeg src-tauri/resources/bin/ffprobe
+
+      - name: Build Linux ${{ matrix.bundle }} bundle
         run: |
-          set -euo pipefail
-          for binary in yt-dlp ffmpeg ffprobe; do
-            file "src-tauri/resources/bin/${binary}" | grep -q 'x86-64'
-          done
+          printf '{"build":{"beforeBuildCommand":""}}\n' > tauri.ci.conf.json
+          cargo tauri build --target "${TARGET}" --bundles "${BUNDLE}" --config tauri.ci.conf.json
 
-      - name: Build AppImage, DEB and updater signature
-        run: npx @tauri-apps/cli build --target "${TARGET}" --bundles appimage,deb
-
-      - name: Stage verified Linux assets
+      - name: Stage verified Linux ${{ matrix.bundle }} assets
         run: |
           set -euo pipefail
           bundle_root="target/${TARGET}/release/bundle"
-          appimage_path="$(find "${bundle_root}/appimage" -maxdepth 1 -type f -name '*.AppImage' | head -n 1)"
-          deb_path="$(find "${bundle_root}/deb" -maxdepth 1 -type f -name '*.deb' | head -n 1)"
+          mkdir -p release-out
 
-          for path in "${appimage_path}" "${appimage_path}.sig" "${deb_path}"; do
-            if [ -z "${path}" ] || [ ! -s "${path}" ]; then
-              echo "::error::Missing Linux release asset: ${path}"
+          if [ "${BUNDLE}" = "appimage" ]; then
+            asset_path="$(find "${bundle_root}/appimage" -maxdepth 1 -type f -name '*.AppImage' | head -n 1)"
+            for path in "${asset_path}" "${asset_path}.sig"; do
+              if [ -z "${path}" ] || [ ! -s "${path}" ]; then
+                echo "::error::Missing Linux AppImage release asset: ${path}"
+                exit 1
+              fi
+            done
+            cp "${asset_path}" "release-out/PolySaver_${RELEASE_VERSION}_Linux_x64.AppImage"
+            cp "${asset_path}.sig" "release-out/PolySaver_${RELEASE_VERSION}_Linux_x64.AppImage.sig"
+          else
+            asset_path="$(find "${bundle_root}/deb" -maxdepth 1 -type f -name '*.deb' | head -n 1)"
+            if [ -z "${asset_path}" ] || [ ! -s "${asset_path}" ]; then
+              echo "::error::Missing Linux DEB release asset: ${asset_path}"
               exit 1
             fi
-          done
+            cp "${asset_path}" "release-out/PolySaver_${RELEASE_VERSION}_Linux_x64.deb"
+          fi
 
-          mkdir -p release-out
-          cp "${appimage_path}" "release-out/PolySaver_${RELEASE_VERSION}_Linux_x64.AppImage"
-          cp "${appimage_path}.sig" "release-out/PolySaver_${RELEASE_VERSION}_Linux_x64.AppImage.sig"
-          cp "${deb_path}" "release-out/PolySaver_${RELEASE_VERSION}_Linux_x64.deb"
-
-      - name: Upload Linux assets
+      - name: Upload Linux ${{ matrix.bundle }} assets
         uses: actions/upload-artifact@v7
         with:
-          name: release-linux-x64
+          name: release-linux-${{ matrix.bundle }}
           path: release-out/*
           if-no-files-found: error
           retention-days: 2
 
+  # Stage 3: assemble all parallel build artifacts, validate metadata/signatures, and publish
   publish:
     name: Publish complete release
     needs:
       - validate
       - macos-arm64
-      - windows
-      - linux
+      - windows-bundle
+      - linux-bundle
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -402,23 +555,11 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v7
 
-      - name: Download macOS ARM64 assets
+      - name: Download all release artifacts
         uses: actions/download-artifact@v8
         with:
-          name: release-macos-arm64
-          path: release-input/macos-arm64
-
-      - name: Download Windows assets
-        uses: actions/download-artifact@v8
-        with:
-          name: release-windows-x64
-          path: release-input/windows
-
-      - name: Download Linux assets
-        uses: actions/download-artifact@v8
-        with:
-          name: release-linux-x64
-          path: release-input/linux
+          pattern: release-*
+          path: release-input
 
       - name: Assemble and validate release
         run: |

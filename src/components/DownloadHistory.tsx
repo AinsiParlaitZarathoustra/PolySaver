@@ -2,22 +2,17 @@
 // Copyright (C) 2026 PolySaver contributors
 
 import React, { useEffect, useState } from 'react';
-import {
-  Box,
-  Card,
-  CardContent,
-  Typography,
-  Chip,
-  Stack,
-  Tooltip,
-  IconButton,
-} from '@mui/material';
-import MovieIcon from '@mui/icons-material/Movie';
-import MusicNoteIcon from '@mui/icons-material/MusicNote';
-import FolderOpenIcon from '@mui/icons-material/FolderOpen';
-import PlayArrowIcon from '@mui/icons-material/PlayArrow';
-import CloseIcon from '@mui/icons-material/Close';
+import { Film, FolderOpen, Music, Play, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import type { DownloadHistoryEntryDto } from '../ipc/contracts';
 import { defaultIpcClient } from '../ipc/client';
 
@@ -40,20 +35,22 @@ export const DownloadHistory: React.FC<DownloadHistoryProps> = ({
   }
 
   return (
-    <Stack spacing={2} sx={{ mt: 4 }}>
-      <Typography variant="h6" sx={{ fontWeight: 700 }}>
-        {t('history.title')} ({entries.length})
-      </Typography>
+    <TooltipProvider delayDuration={300}>
+      <section className="mt-8 flex flex-col gap-4">
+        <h2 className="text-lg font-bold tracking-tight text-foreground">
+          {t('history.title')} ({entries.length})
+        </h2>
 
-      {entries.map((entry) => (
-        <DownloadHistoryCard
-          key={entry.id}
-          entry={entry}
-          onRemove={() => onRemoveEntry(entry.id)}
-          onError={onError}
-        />
-      ))}
-    </Stack>
+        {entries.map((entry) => (
+          <DownloadHistoryCard
+            key={entry.id}
+            entry={entry}
+            onRemove={() => onRemoveEntry(entry.id)}
+            onError={onError}
+          />
+        ))}
+      </section>
+    </TooltipProvider>
   );
 };
 
@@ -123,172 +120,95 @@ const DownloadHistoryCard: React.FC<{
   };
 
   return (
-    <Card
-      variant="outlined"
-      sx={{
-        p: 2.5,
-        borderRadius: 3,
-        bgcolor: (theme) =>
-          theme.palette.mode === 'dark' ? '#131b2e' : '#ffffff',
-        borderColor: (theme) =>
-          theme.palette.mode === 'dark'
-            ? 'rgba(255, 255, 255, 0.1)'
-            : 'divider',
-        transition: 'all 0.2s ease-in-out',
-        position: 'relative',
-      }}
-    >
-      <CardContent sx={{ p: '0 !important' }}>
-        <Stack spacing={1.5}>
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 2,
-            }}
-          >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flex: 1, minWidth: 0 }}>
-              {thumbnail ? (
-                <Box
-                  component="img"
-                  src={thumbnail}
-                  alt=""
-                  onError={() => setThumbnail(null)}
-                  sx={{
-                    width: 64,
-                    height: 36,
-                    flexShrink: 0,
-                    objectFit: 'cover',
-                    borderRadius: 1.5,
-                    bgcolor: 'action.hover',
-                  }}
-                />
-              ) : isVideo ? (
-                <MovieIcon color="primary" />
-              ) : (
-                <MusicNoteIcon color="secondary" />
-              )}
-              <Box sx={{ minWidth: 0, flex: 1 }}>
-                <Typography
-                  variant="subtitle1"
-                  sx={{
-                    fontWeight: 600,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {entry.title || entry.sourceUrl}
-                </Typography>
-                <Typography
-                  component="button"
-                  type="button"
-                  onClick={handleOpenSourceUrl}
-                  sx={{
-                    all: 'unset',
-                    cursor: 'pointer',
-                    color: 'text.secondary',
-                    fontSize: '0.75rem',
-                    lineHeight: 1.4,
-                    display: 'block',
-                    maxWidth: '100%',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    textAlign: 'left',
-                    '&:hover': {
-                      textDecoration: 'underline',
-                    },
-                    '&:focus-visible': {
-                      outline: '2px solid',
-                      outlineColor: 'primary.main',
-                      borderRadius: '2px',
-                    },
-                  }}
-                >
-                  {entry.sourceUrl}
-                </Typography>
-              </Box>
-            </Box>
-
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
-              <Chip
-                size="small"
-                label={`${formatLabel}${qualityLabel ? ` • ${qualityLabel}` : ''}`}
-                variant="outlined"
-                color="primary"
-                sx={{ fontWeight: 600 }}
+    <Card className="relative rounded-2xl border border-border bg-card p-5 shadow-xs transition-all">
+      <CardContent className="p-0">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            {thumbnail ? (
+              <img
+                src={thumbnail}
+                alt=""
+                onError={() => setThumbnail(null)}
+                className="h-9 w-16 shrink-0 rounded-md bg-muted object-cover"
               />
+            ) : isVideo ? (
+              <Film className="h-5 w-5 shrink-0 text-primary" data-testid="history-video-icon" />
+            ) : (
+              <Music className="h-5 w-5 shrink-0 text-muted-foreground" data-testid="history-audio-icon" />
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-base font-semibold text-foreground">
+                {entry.title || entry.sourceUrl}
+              </div>
+              <button
+                type="button"
+                onClick={handleOpenSourceUrl}
+                className="block max-w-full cursor-pointer truncate text-left text-xs leading-snug text-muted-foreground hover:underline focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-primary"
+              >
+                {entry.sourceUrl}
+              </button>
+            </div>
+          </div>
 
-              <Stack direction="row" spacing={0.5} sx={{ ml: 0.5 }}>
-                <Tooltip title={t('queue.actions.showInFolder')} arrow>
-                  <IconButton
-                    size="small"
+          <div className="flex shrink-0 items-center gap-2">
+            <Badge
+              variant="outline"
+              className="border-primary/50 font-semibold text-primary"
+            >
+              {`${formatLabel}${qualityLabel ? ` • ${qualityLabel}` : ''}`}
+            </Badge>
+
+            <div className="ml-1 flex items-center gap-1">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
                     onClick={handleReveal}
                     aria-label={t('queue.actions.showInFolderAria')}
-                    sx={{
-                      border: '1px solid',
-                      borderColor: (theme) =>
-                        theme.palette.mode === 'dark'
-                          ? 'rgba(255, 255, 255, 0.15)'
-                          : 'rgba(0, 0, 0, 0.12)',
-                      bgcolor: (theme) =>
-                        theme.palette.mode === 'dark'
-                          ? 'rgba(255, 255, 255, 0.05)'
-                          : 'rgba(0, 0, 0, 0.03)',
-                      '&:hover': {
-                        bgcolor: 'action.hover',
-                      },
-                    }}
+                    className="h-8 w-8"
                   >
-                    <FolderOpenIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
+                    <FolderOpen className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t('queue.actions.showInFolder')}</TooltipContent>
+              </Tooltip>
 
-                <Tooltip title={t('queue.actions.openFile')} arrow>
-                  <IconButton
-                    size="small"
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
                     onClick={handleOpen}
                     aria-label={t('queue.actions.openFileAria')}
-                    color="primary"
-                    sx={{
-                      border: '1px solid',
-                      borderColor: 'primary.main',
-                      bgcolor: (theme) =>
-                        theme.palette.mode === 'dark'
-                          ? 'rgba(59, 130, 246, 0.12)'
-                          : 'rgba(37, 99, 235, 0.08)',
-                      '&:hover': {
-                        bgcolor: 'primary.main',
-                        color: '#ffffff',
-                      },
-                    }}
+                    className="h-8 w-8 border-primary text-primary hover:bg-primary hover:text-primary-foreground"
                   >
-                    <PlayArrowIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
+                    <Play className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t('queue.actions.openFile')}</TooltipContent>
+              </Tooltip>
 
-                <Tooltip title={t('history.removeFromHistory')} arrow>
-                  <IconButton
-                    size="small"
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
                     onClick={onRemove}
                     aria-label={t('history.removeFromHistoryAria')}
-                    sx={{
-                      color: 'text.secondary',
-                      '&:hover': {
-                        color: 'error.main',
-                        bgcolor: 'action.hover',
-                      },
-                    }}
+                    className="h-8 w-8 text-muted-foreground hover:text-destructive"
                   >
-                    <CloseIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-              </Stack>
-            </Box>
-          </Box>
-        </Stack>
+                    <X className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t('history.removeFromHistory')}</TooltipContent>
+              </Tooltip>
+            </div>
+          </div>
+        </div>
       </CardContent>
     </Card>
   );

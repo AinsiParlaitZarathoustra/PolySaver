@@ -4,10 +4,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ThemeProvider } from '@mui/material';
 import '../../src/i18n';
 import i18n, { setAppLanguage } from '../../src/i18n';
-import { createAppTheme } from '../../src/app/theme';
 import { Header } from '../../src/components/Header';
 import { DownloadForm } from '../../src/components/DownloadForm';
 import { DownloadQueue } from '../../src/components/DownloadQueue';
@@ -111,11 +109,8 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
 
   // 2. Header renders official imported logo icon
   it('renders Header with imported official logo icon', () => {
-    const theme = createAppTheme('dark');
     render(
-      <ThemeProvider theme={theme}>
         <Header onOpenSettings={vi.fn()} onOpenHelp={vi.fn()} />
-      </ThemeProvider>,
     );
 
     const logo = screen.getByAltText('PolySaver');
@@ -145,14 +140,11 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
 
   // 3. DownloadForm layout and buttons in FR and EN
   it('renders DownloadForm with bilingual translations', async () => {
-    const theme = createAppTheme('dark');
     const { rerender } = render(
-      <ThemeProvider theme={theme}>
         <DownloadForm
           onFastDownload={vi.fn().mockResolvedValue(true)}
           onGuidedDownload={vi.fn()}
         />
-      </ThemeProvider>,
     );
 
     expect(screen.getByPlaceholderText(/collez un lien ici/i)).toBeInTheDocument();
@@ -164,12 +156,10 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
       await setAppLanguage('en');
     });
     rerender(
-      <ThemeProvider theme={theme}>
         <DownloadForm
           onFastDownload={vi.fn().mockResolvedValue(true)}
           onGuidedDownload={vi.fn()}
         />
-      </ThemeProvider>,
     );
 
     expect(screen.getByPlaceholderText(/paste a link here/i)).toBeInTheDocument();
@@ -182,16 +172,13 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
     const user = userEvent.setup();
     const handleFast = vi.fn().mockResolvedValue(true);
     const handleGuided = vi.fn();
-    const theme = createAppTheme('dark');
 
     render(
-      <ThemeProvider theme={theme}>
         <DownloadForm
           onFastDownload={handleFast}
           onGuidedDownload={handleGuided}
           isProcessing={false}
         />
-      </ThemeProvider>,
     );
 
     const input = screen.getByPlaceholderText(/collez un lien ici/i);
@@ -242,12 +229,9 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
       // The URL looks like a playlist, but the engine reports a single video.
       .mockResolvedValueOnce({ isPlaylist: false });
     const cancelPlaylistDetection = vi.spyOn(defaultIpcClient, 'cancelPlaylistDetection');
-    const theme = createAppTheme('dark');
 
     render(
-      <ThemeProvider theme={theme}>
         <DownloadForm onFastDownload={vi.fn().mockResolvedValue(true)} onGuidedDownload={vi.fn()} />
-      </ThemeProvider>,
     );
 
     const input = screen.getByPlaceholderText(/collez un lien ici/i);
@@ -287,15 +271,12 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
   it('triggers onFastDownload when clicking Fast Download button and clears input on success', async () => {
     const user = userEvent.setup();
     const handleFast = vi.fn().mockResolvedValue(true);
-    const theme = createAppTheme('dark');
 
     render(
-      <ThemeProvider theme={theme}>
         <DownloadForm
           onFastDownload={handleFast}
           onGuidedDownload={vi.fn()}
         />
-      </ThemeProvider>,
     );
 
     const input = screen.getByPlaceholderText(/collez un lien ici/i);
@@ -315,10 +296,8 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
     const user = userEvent.setup();
     const handleConfirm = vi.fn().mockResolvedValue(undefined);
     const pickSpy = vi.spyOn(defaultIpcClient, 'pickDirectory').mockResolvedValue('/custom/my_movies');
-    const theme = createAppTheme('dark');
 
     render(
-      <ThemeProvider theme={theme}>
         <DownloadOptionsDialog
           open={true}
           onClose={vi.fn()}
@@ -328,7 +307,6 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
           defaultDownloadDirectory="~/Downloads/PolySaver"
           onConfirmDownload={handleConfirm}
         />
-      </ThemeProvider>,
     );
 
     expect(screen.getByText('Me at the zoo')).toBeInTheDocument();
@@ -359,10 +337,8 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
   it('lists playlist entries and confirms only the checked videos', async () => {
     const user = userEvent.setup();
     const handleConfirm = vi.fn().mockResolvedValue(undefined);
-    const theme = createAppTheme('dark');
 
     render(
-      <ThemeProvider theme={theme}>
         <DownloadOptionsDialog
           open={true}
           onClose={vi.fn()}
@@ -372,7 +348,6 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
           defaultDownloadDirectory="~/Downloads/PolySaver"
           onConfirmDownload={handleConfirm}
         />
-      </ThemeProvider>,
     );
 
     expect(screen.getByText('Vidéos de la playlist')).toBeInTheDocument();
@@ -409,10 +384,8 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
 
   // 6c. Empty playlist: dedicated message, no checkbox, confirmation disabled
   it('shows a dedicated message for an empty playlist', () => {
-    const theme = createAppTheme('dark');
 
     render(
-      <ThemeProvider theme={theme}>
         <DownloadOptionsDialog
           open={true}
           onClose={vi.fn()}
@@ -425,7 +398,6 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
           defaultPreset={defaultPreset}
           onConfirmDownload={vi.fn().mockResolvedValue(undefined)}
         />
-      </ThemeProvider>,
     );
 
     expect(screen.getByText('Cette playlist est vide')).toBeInTheDocument();
@@ -435,10 +407,8 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
 
   // 6d. Truncated enumeration is disclosed to the user
   it('discloses that only the first videos of a long playlist are listed', () => {
-    const theme = createAppTheme('dark');
 
     render(
-      <ThemeProvider theme={theme}>
         <DownloadOptionsDialog
           open={true}
           onClose={vi.fn()}
@@ -447,7 +417,6 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
           defaultPreset={defaultPreset}
           onConfirmDownload={vi.fn().mockResolvedValue(undefined)}
         />
-      </ThemeProvider>,
     );
 
     expect(screen.getByText('Affichage des 100 premières vidéos')).toBeInTheDocument();
@@ -461,7 +430,6 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
     const openUrlSpy = vi.spyOn(defaultIpcClient, 'openDownloadSourceUrl').mockResolvedValue(undefined);
     const handleDismiss = vi.fn().mockResolvedValue(undefined);
 
-    const theme = createAppTheme('dark');
     const jobs: DownloadJobDto[] = [
       {
         id: 'job-failed-1',
@@ -474,9 +442,7 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
     ];
 
     render(
-      <ThemeProvider theme={theme}>
         <DownloadQueue jobs={jobs} onDismissJob={handleDismiss} />
-      </ThemeProvider>,
     );
 
     // Click source URL button
@@ -500,7 +466,6 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
     const openUrlSpy = vi.spyOn(defaultIpcClient, 'openHistorySourceUrl').mockResolvedValue(undefined);
     const handleRemove = vi.fn().mockResolvedValue(undefined);
 
-    const theme = createAppTheme('dark');
     const historyEntries: DownloadHistoryEntryDto[] = [
       {
         id: 'hist-1',
@@ -514,9 +479,7 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
     ];
 
     render(
-      <ThemeProvider theme={theme}>
         <DownloadHistory entries={historyEntries} onRemoveEntry={handleRemove} />
-      </ThemeProvider>,
     );
 
     expect(screen.getByText('Historique (1)')).toBeInTheDocument();
@@ -563,19 +526,17 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
     });
 
     const { container } = render(
-      <ThemeProvider theme={createAppTheme('light')}>
         <DownloadHistory
           entries={[entry('with-thumb', 'Avec miniature'), entry('no-thumb', 'Sans miniature')]}
           onRemoveEntry={vi.fn()}
         />
-      </ThemeProvider>,
     );
 
     await waitFor(() => {
       expect(container.querySelector(`img[src="${thumbnailUrl}"]`)).toBeInTheDocument();
     });
     expect(container.querySelectorAll('img')).toHaveLength(1);
-    expect(container.querySelectorAll('[data-testid="MovieIcon"]')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-testid="history-video-icon"]')).toHaveLength(1);
     expect(thumbSpy).toHaveBeenCalledWith('with-thumb');
     expect(thumbSpy).toHaveBeenCalledWith('no-thumb');
 
@@ -587,10 +548,8 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
     const user = userEvent.setup();
     const handleUpdateSettings = vi.fn();
     const handleBrowseDirectory = vi.fn().mockResolvedValue('/Users/alice/Movies/PolySaver');
-    const theme = createAppTheme('dark');
 
     render(
-      <ThemeProvider theme={theme}>
         <SettingsDrawer
           open={true}
           onClose={vi.fn()}
@@ -598,15 +557,14 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
           onUpdateSettings={handleUpdateSettings}
           onBrowseDirectory={handleBrowseDirectory}
         />
-      </ThemeProvider>,
     );
 
     // Language buttons
-    expect(screen.getByRole('button', { name: /passer en français/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /switch to english/i })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /passer en français/i })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /switch to english/i })).toBeInTheDocument();
 
     // Click English language
-    const enBtn = screen.getByRole('button', { name: /switch to english/i });
+    const enBtn = screen.getByRole('radio', { name: /switch to english/i });
     await user.click(enBtn);
     expect(handleUpdateSettings).toHaveBeenCalledWith({ language: 'en' }, true);
 
@@ -624,11 +582,8 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
 
   // 10. EmptyQueue spacing check
   it('renders EmptyQueue with top margin', () => {
-    const theme = createAppTheme('dark');
     const { container } = render(
-      <ThemeProvider theme={theme}>
         <EmptyQueue />
-      </ThemeProvider>,
     );
 
     expect(screen.getByText('Aucun téléchargement')).toBeInTheDocument();
@@ -910,7 +865,6 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
   it('shows a Retry button only on failed jobs and triggers the callback', async () => {
     const user = userEvent.setup();
     const handleRetry = vi.fn();
-    const theme = createAppTheme('dark');
     const jobs: DownloadJobDto[] = [
       {
         id: 'job-failed-retry',
@@ -930,9 +884,7 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
     ];
 
     render(
-      <ThemeProvider theme={theme}>
         <DownloadQueue jobs={jobs} onRetryJob={handleRetry} />
-      </ThemeProvider>,
     );
 
     const retryBtns = screen.getAllByRole('button', { name: /relancer ce téléchargement/i });
@@ -944,7 +896,6 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
 
   // 15. No Retry button on canceled or completed jobs
   it('does not render any Retry button when no job failed', () => {
-    const theme = createAppTheme('dark');
     const jobs: DownloadJobDto[] = [
       {
         id: 'job-canceled-only',
@@ -963,9 +914,7 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
     ];
 
     render(
-      <ThemeProvider theme={theme}>
         <DownloadQueue jobs={jobs} onRetryJob={vi.fn()} />
-      </ThemeProvider>,
     );
 
     expect(
@@ -977,10 +926,8 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
   it('invokes onClose (cancellation) when the dialog is closed while analyzing', async () => {
     const user = userEvent.setup();
     const handleClose = vi.fn();
-    const theme = createAppTheme('dark');
 
     render(
-      <ThemeProvider theme={theme}>
         <DownloadOptionsDialog
           open={true}
           onClose={handleClose}
@@ -989,7 +936,6 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
           defaultPreset={defaultPreset}
           onConfirmDownload={vi.fn()}
         />
-      </ThemeProvider>,
     );
 
     // The Cancel button must stay enabled while loading, and closing must call onClose.
@@ -1039,7 +985,6 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
   // 18. Technical details panel shows component/exit code/stderr
   it('shows a collapsible technical details panel for a failed job', async () => {
     const user = userEvent.setup();
-    const theme = createAppTheme('dark');
     const jobs: DownloadJobDto[] = [
       {
         id: 'job-with-details',
@@ -1060,9 +1005,7 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
     ];
 
     render(
-      <ThemeProvider theme={theme}>
         <DownloadQueue jobs={jobs} />
-      </ThemeProvider>,
     );
 
     const toggle = screen.getByRole('button', { name: /détails techniques/i });
@@ -1075,7 +1018,6 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
 
   // 19. Retry counter chip is visible only while the job is retried
   it('renders the retry counter chip for a job being retried', () => {
-    const theme = createAppTheme('dark');
     const jobs: DownloadJobDto[] = [
       {
         id: 'job-retrying',
@@ -1098,9 +1040,7 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
     ];
 
     render(
-      <ThemeProvider theme={theme}>
         <DownloadQueue jobs={jobs} />
-      </ThemeProvider>,
     );
 
     expect(screen.getByText('Tentative 1/3')).toBeInTheDocument();
@@ -1161,5 +1101,76 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
     await user.click(screen.getByRole('button', { name: /plus tard/i }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(installJsRuntime).not.toHaveBeenCalled();
+  });
+
+  // 22. Subtitles: single video with available subtitles only (never playlists)
+  it('shows subtitle checkbox and language selector for a single video with subtitles', async () => {
+    const user = userEvent.setup();
+    const handleConfirm = vi.fn().mockResolvedValue(undefined);
+    const probeWithSubs: ProbeResult = {
+      ...sampleProbeResult,
+      availableSubtitles: [
+        { languageCode: 'en', name: 'English', isAutoGenerated: false },
+        { languageCode: 'fr', name: 'Français', isAutoGenerated: false },
+      ],
+    };
+
+    render(
+      <DownloadOptionsDialog
+        open={true}
+        onClose={vi.fn()}
+        probeResult={probeWithSubs}
+        isLoading={false}
+        defaultPreset={defaultPreset}
+        defaultDownloadDirectory="~/Downloads/PolySaver"
+        onConfirmDownload={handleConfirm}
+      />,
+    );
+
+    const checkbox = screen.getByRole('checkbox', { name: /activer les sous-titres/i });
+    expect(checkbox).not.toBeChecked();
+
+    await user.click(checkbox);
+    expect(checkbox).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: /lancer le téléchargement/i }));
+    expect(handleConfirm).toHaveBeenCalledWith(
+      { format: 'mp4', videoQuality: 'p1080' },
+      '~/Downloads/PolySaver',
+      undefined,
+      'fr',
+    );
+  });
+
+  it('hides subtitle controls when no subtitles are available or in playlist mode', () => {
+    const { rerender } = render(
+      <DownloadOptionsDialog
+        open={true}
+        onClose={vi.fn()}
+        probeResult={sampleProbeResult}
+        isLoading={false}
+        defaultPreset={defaultPreset}
+        onConfirmDownload={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole('checkbox', { name: /activer les sous-titres/i }),
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <DownloadOptionsDialog
+        open={true}
+        onClose={vi.fn()}
+        probeResult={samplePlaylistProbe}
+        isLoading={false}
+        defaultPreset={defaultPreset}
+        onConfirmDownload={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole('checkbox', { name: /activer les sous-titres/i }),
+    ).not.toBeInTheDocument();
   });
 });

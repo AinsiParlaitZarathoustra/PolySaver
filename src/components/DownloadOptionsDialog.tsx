@@ -3,37 +3,44 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  IconButton,
-  Typography,
-  Box,
-  Button,
-  Checkbox,
-  Chip,
-  ToggleButtonGroup,
-  ToggleButton,
-  Radio,
-  RadioGroup,
-  FormControlLabel,
-  Skeleton,
-  Stack,
-  Divider,
-  Paper,
-  Tooltip,
-  useMediaQuery,
-  useTheme,
-  Alert,
-} from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
-import DownloadIcon from '@mui/icons-material/Download';
-import VideocamIcon from '@mui/icons-material/Videocam';
-import AudiotrackIcon from '@mui/icons-material/Audiotrack';
-import FolderOpenIcon from '@mui/icons-material/FolderOpen';
-import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
+  Download,
+  FolderOpen,
+  Music,
+  PlayCircle,
+  Video,
+  X,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 import { defaultIpcClient } from '../ipc/client';
 import { estimateDownloadSize, formatBytes } from '../utils/sizeEstimate';
 import type {
@@ -57,6 +64,7 @@ interface DownloadOptionsDialogProps {
     preset: DownloadPresetDto,
     outputDirectory?: string,
     selectedUrls?: string[],
+    subtitleLanguage?: string,
   ) => Promise<void>;
   isSubmitting?: boolean;
 }
@@ -140,8 +148,6 @@ export function closestAvailableQuality(
   return (notAbove ?? byHeight[byHeight.length - 1]).quality;
 }
 
-/// Quality order used for a playlist, where the flat enumeration exposes no
-/// per-video format information, so the full static list is offered instead.
 const PLAYLIST_QUALITY_ORDER: VideoQuality[] = [
   'best',
   'p2160',
@@ -167,8 +173,6 @@ export const DownloadOptionsDialog: React.FC<DownloadOptionsDialogProps> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const sizeLanguage = i18n.language === 'en' ? 'en' : 'fr';
-  const theme = useTheme();
-  const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
 
   // Local preset & directory state
   const [category, setCategory] = useState<'video' | 'audio'>('video');
@@ -181,6 +185,9 @@ export const DownloadOptionsDialog: React.FC<DownloadOptionsDialogProps> = ({
   const [submitError, setSubmitError] = useState<string | null>(null);
   // URLs of the playlist entries the user checked. Empty in single mode.
   const [selectedUrls, setSelectedUrls] = useState<Set<string>>(() => new Set());
+  // Single-video subtitle selection (disabled by default).
+  const [subtitlesEnabled, setSubtitlesEnabled] = useState(false);
+  const [subtitleLanguage, setSubtitleLanguage] = useState<string>('');
 
   // Safety net: if the dialog unmounts while an analysis is still running
   // (route/state change), make sure the process is aborted through onClose.
@@ -201,14 +208,10 @@ export const DownloadOptionsDialog: React.FC<DownloadOptionsDialogProps> = ({
 
   // Derive dynamic video qualities based on probe result
   const videoQualities = useMemo(() => {
-    // A playlist probe is flat: it carries no formats, so no quality can be derived
-    // from it. The static list keeps every choice reachable.
     if (probeResult?.kind === 'playlist') {
       return PLAYLIST_QUALITY_ORDER.map((q) => getQualityMeta(q, t('dialog.bestQuality')));
     }
 
-    // A single video lists its real qualities only: the first one already is
-    // the best, so a separate "Best" entry would be a duplicate.
     const list: { quality: VideoQuality; label: string; height: number }[] = [];
 
     if (probeResult?.availableVideoQualities && probeResult.availableVideoQualities.length > 0) {
@@ -235,13 +238,16 @@ export const DownloadOptionsDialog: React.FC<DownloadOptionsDialogProps> = ({
       }
     }
 
-    // No video quality could be read (audio-only source, missing formats):
-    // keep a single "Best" choice so a video download stays possible.
     if (list.length === 0) {
       list.push(getQualityMeta('best', t('dialog.bestQuality')));
     }
     return list;
   }, [probeResult, t]);
+
+  const availableSubtitles = useMemo(
+    () => (probeResult?.kind === 'playlist' ? [] : (probeResult?.availableSubtitles ?? [])),
+    [probeResult],
+  );
 
   // Initialize or reset when dialog opens or probeResult arrives
   useEffect(() => {
@@ -249,9 +255,17 @@ export const DownloadOptionsDialog: React.FC<DownloadOptionsDialogProps> = ({
       setImgError(false);
       setSubmitError(null);
       setSelectedDirectory(defaultDownloadDirectory);
-      // A new analysis invalidates any previous playlist selection: entries belong
-      // to the playlist that was just probed.
       setSelectedUrls(new Set());
+      setSubtitlesEnabled(false);
+      if (availableSubtitles.length > 0) {
+        const preferred =
+          availableSubtitles.find((s) =>
+            s.languageCode.toLowerCase().startsWith(sizeLanguage),
+          ) ?? availableSubtitles[0];
+        setSubtitleLanguage(preferred.languageCode);
+      } else {
+        setSubtitleLanguage('');
+      }
       if (defaultPreset.format === 'mp3' || defaultPreset.format === 'flac') {
         setCategory('audio');
         setAudioFormat(defaultPreset.format);
@@ -259,41 +273,20 @@ export const DownloadOptionsDialog: React.FC<DownloadOptionsDialogProps> = ({
       } else {
         setCategory('video');
         setVideoFormat(defaultPreset.format);
-
-        // Preselect the default quality, or the closest one this video offers.
         setVideoQuality(
           closestAvailableQuality(defaultPreset.videoQuality ?? 'best', videoQualities),
         );
       }
     }
-  }, [open, defaultPreset, defaultDownloadDirectory, videoQualities, probeResult]);
-
-  const handleCategoryChange = (
-    _event: React.MouseEvent<HTMLElement>,
-    newCategory: 'video' | 'audio' | null,
-  ) => {
-    if (newCategory !== null) {
-      setCategory(newCategory);
-    }
-  };
-
-  const handleVideoFormatChange = (
-    _event: React.MouseEvent<HTMLElement>,
-    newFormat: OutputFormat | null,
-  ) => {
-    if (newFormat !== null) {
-      setVideoFormat(newFormat);
-    }
-  };
-
-  const handleAudioFormatChange = (
-    _event: React.MouseEvent<HTMLElement>,
-    newFormat: OutputFormat | null,
-  ) => {
-    if (newFormat !== null) {
-      setAudioFormat(newFormat);
-    }
-  };
+  }, [
+    open,
+    defaultPreset,
+    defaultDownloadDirectory,
+    videoQualities,
+    probeResult,
+    availableSubtitles,
+    sizeLanguage,
+  ]);
 
   const handlePickDirectory = async () => {
     try {
@@ -323,11 +316,24 @@ export const DownloadOptionsDialog: React.FC<DownloadOptionsDialogProps> = ({
     }
 
     try {
-      await onConfirmDownload(
-        chosenPreset,
-        selectedDirectory,
-        isPlaylistMode ? Array.from(selectedUrls) : undefined,
-      );
+      const chosenSubtitleLanguage =
+        !isPlaylistMode && category === 'video' && subtitlesEnabled && subtitleLanguage
+          ? subtitleLanguage
+          : undefined;
+      if (chosenSubtitleLanguage) {
+        await onConfirmDownload(
+          chosenPreset,
+          selectedDirectory,
+          undefined,
+          chosenSubtitleLanguage,
+        );
+      } else {
+        await onConfirmDownload(
+          chosenPreset,
+          selectedDirectory,
+          isPlaylistMode ? Array.from(selectedUrls) : undefined,
+        );
+      }
     } catch (err) {
       setSubmitError(
         err instanceof Error ? err.message : t('errors.DOWNLOAD_PROCESS_FAILED'),
@@ -354,11 +360,9 @@ export const DownloadOptionsDialog: React.FC<DownloadOptionsDialogProps> = ({
   };
 
   const getApproxSizeForQuality = (quality: VideoQuality): string | null => {
-    // A flat playlist probe carries no formats: no size can be estimated.
     if (isPlaylistMode) return null;
     if (!probeResult?.formats) return null;
 
-    // 'best' has no height constraint; pXXX maps to the exact target height.
     const targetHeight =
       quality === 'best'
         ? 'best'
@@ -385,567 +389,473 @@ export const DownloadOptionsDialog: React.FC<DownloadOptionsDialogProps> = ({
     (isPlaylistMode && (selectedCount === 0 || playlistEntries.length === 0));
 
   return (
-    <Dialog
-      open={open}
-      onClose={isSubmitting ? undefined : onClose}
-      fullWidth
-      maxWidth="md"
-      fullScreen={fullScreen}
-      aria-labelledby="download-options-dialog-title"
-    >
-      <DialogTitle
-        id="download-options-dialog-title"
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          pb: 1.5,
+    <TooltipProvider delayDuration={300}>
+      <Dialog
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen && !isSubmitting) {
+            onClose();
+          }
         }}
       >
-        <Typography variant="h6" component="span" sx={{ fontWeight: 700 }}>
-          {t('dialog.title')}
-        </Typography>
-        <IconButton
-          aria-label={t('common.close')}
-          onClick={onClose}
-          disabled={isSubmitting}
-          size="small"
+        <DialogContent
+          showCloseButton={false}
+          className="flex max-h-[90vh] w-full flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-2xl"
+          aria-describedby={undefined}
         >
-          <CloseIcon />
-        </IconButton>
-      </DialogTitle>
-
-      <DialogContent dividers sx={{ p: { xs: 2, sm: 3 } }}>
-        <Stack spacing={3}>
-          {/* Top Section: Thumbnail & Metadata */}
-          {isLoading ? (
-            <Box
-              sx={{
-                display: 'flex',
-                flexDirection: { xs: 'column', sm: 'row' },
-                gap: 2.5,
-                alignItems: { xs: 'stretch', sm: 'center' },
-              }}
+          <DialogHeader className="flex flex-row items-center justify-between space-y-0 border-b border-border px-5 py-4 sm:px-6">
+            <DialogTitle className="text-lg font-bold">{t('dialog.title')}</DialogTitle>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t('common.close')}
+              onClick={onClose}
+              disabled={isSubmitting}
+              className="h-8 w-8 text-muted-foreground"
             >
-              <Skeleton
-                variant="rectangular"
-                sx={{
-                  width: { xs: '100%', sm: 280 },
-                  height: { xs: 180, sm: 158 },
-                  borderRadius: 2,
-                }}
-              />
-              <Box sx={{ flex: 1 }}>
-                <Skeleton variant="text" height={32} width="90%" />
-                <Skeleton variant="text" height={24} width="60%" />
-                <Skeleton variant="text" height={20} width="40%" />
-              </Box>
-            </Box>
-          ) : errorMessage ? (
-            <Alert severity="error">{errorMessage}</Alert>
-          ) : probeResult ? (
-            <Box
-              sx={{
-                display: 'flex',
-                flexDirection: { xs: 'column', sm: 'row' },
-                gap: 2.5,
-                alignItems: { xs: 'stretch', sm: 'flex-start' },
-              }}
-            >
-              {/* Large 16:9 Thumbnail or Safe Fallback */}
-              <Box
-                sx={{
-                  width: { xs: '100%', sm: 300 },
-                  height: { xs: 170, sm: 169 },
-                  flexShrink: 0,
-                  borderRadius: '12px',
-                  overflow: 'hidden',
-                  bgcolor: 'action.hover',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  position: 'relative',
-                  border: 1,
-                  borderColor: 'divider',
-                }}
-              >
-                {hasSafeThumbnail && probeResult.thumbnailUrl ? (
-                  <Box
-                    component="img"
-                    src={probeResult.thumbnailUrl}
-                    alt={probeResult.title}
-                    onError={() => setImgError(true)}
-                    sx={{
-                      width: '100%',
-                      height: '100%',
-                      objectFit: 'cover',
-                    }}
-                  />
-                ) : (
-                  <PlayCircleOutlineIcon
-                    sx={{ fontSize: 56, color: 'text.secondary', opacity: 0.6 }}
-                  />
-                )}
-                {probeResult.durationSeconds !== undefined && (
-                  <Box
-                    sx={{
-                      position: 'absolute',
-                      bottom: 8,
-                      right: 8,
-                      bgcolor: 'rgba(0, 0, 0, 0.8)',
-                      color: '#ffffff',
-                      px: 1,
-                      py: 0.25,
-                      borderRadius: '4px',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                    }}
-                  >
-                    {formatDuration(probeResult.durationSeconds)}
-                  </Box>
-                )}
-              </Box>
+              <X className="h-4 w-4" />
+            </Button>
+          </DialogHeader>
 
-              {/* Title & Channel Info */}
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography
-                  variant="h6"
-                  sx={{
-                    fontWeight: 700,
-                    fontSize: { xs: '1.05rem', sm: '1.15rem' },
-                    lineHeight: 1.3,
-                    mb: 1,
-                    display: '-webkit-box',
-                    WebkitLineClamp: 3,
-                    WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden',
-                  }}
-                >
-                  {probeResult.title}
-                </Typography>
-                {probeResult.uploader && (
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{ fontWeight: 500, mb: 0.5 }}
-                  >
-                    {probeResult.uploader}
-                  </Typography>
-                )}
-              </Box>
-            </Box>
-          ) : null}
+          <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+            <div className="flex flex-col gap-6">
+              {/* Top Section: Thumbnail & Metadata */}
+              {isLoading ? (
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-5">
+                  <Skeleton className="h-[180px] w-full sm:h-[158px] sm:w-[280px] shrink-0 rounded-xl" />
+                  <div className="flex-1 space-y-2.5">
+                    <Skeleton className="h-7 w-[90%]" />
+                    <Skeleton className="h-5 w-[60%]" />
+                    <Skeleton className="h-4 w-[40%]" />
+                  </div>
+                </div>
+              ) : errorMessage ? (
+                <Alert variant="destructive">
+                  <AlertDescription>{errorMessage}</AlertDescription>
+                </Alert>
+              ) : probeResult ? (
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-start gap-5">
+                  {/* Large 16:9 Thumbnail or Safe Fallback */}
+                  <div className="relative flex h-[170px] w-full sm:h-[169px] sm:w-[300px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted">
+                    {hasSafeThumbnail && probeResult.thumbnailUrl ? (
+                      <img
+                        src={probeResult.thumbnailUrl}
+                        alt={probeResult.title}
+                        onError={() => setImgError(true)}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <PlayCircle className="h-14 w-14 text-muted-foreground/60" />
+                    )}
+                    {probeResult.durationSeconds !== undefined && (
+                      <div className="absolute right-2 bottom-2 rounded bg-black/80 px-2 py-0.5 text-xs font-semibold text-white">
+                        {formatDuration(probeResult.durationSeconds)}
+                      </div>
+                    )}
+                  </div>
 
-          {/* Playlist entry selection: one checkbox per video */}
-          {isPlaylistMode && !isLoading && !errorMessage && (
-            <Box>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 1,
-                  flexWrap: 'wrap',
-                  mb: 1,
-                }}
-              >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    {t('dialog.playlistVideosTitle')}
-                  </Typography>
-                  <Chip
-                    label={t('dialog.playlistSelectedCount', {
-                      selected: selectedCount,
-                      total: playlistEntries.length,
-                    })}
-                    size="small"
-                    variant="outlined"
-                  />
-                </Box>
-                {playlistEntries.length > 0 && (
-                  <Box sx={{ display: 'flex', gap: 1 }}>
-                    <Button size="small" onClick={selectAllEntries} disabled={isSubmitting}>
-                      {t('dialog.playlistSelectAll')}
-                    </Button>
-                    <Button
-                      size="small"
-                      onClick={() => setSelectedUrls(new Set())}
-                      disabled={isSubmitting}
-                    >
-                      {t('dialog.playlistSelectNone')}
-                    </Button>
-                  </Box>
-                )}
-              </Box>
+                  {/* Title & Channel Info */}
+                  <div className="min-w-0 flex-1">
+                    <h3 className="mb-1.5 line-clamp-3 text-base sm:text-lg font-bold leading-snug text-foreground">
+                      {probeResult.title}
+                    </h3>
+                    {probeResult.uploader && (
+                      <p className="text-sm font-medium text-muted-foreground">
+                        {probeResult.uploader}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : null}
 
-              {playlistEntries.length === 0 ? (
-                <Alert severity="info">{t('dialog.playlistEmpty')}</Alert>
-              ) : (
-                <Box
-                  sx={{
-                    maxHeight: 260,
-                    overflowY: 'auto',
-                    border: 1,
-                    borderColor: 'divider',
-                    borderRadius: '10px',
-                    p: 0.5,
-                  }}
-                >
-                  {playlistEntries.map((entry) => (
-                    <FormControlLabel
-                      key={`${entry.index}-${entry.url}`}
-                      control={
-                        <Checkbox
-                          size="small"
-                          checked={selectedUrls.has(entry.url)}
-                          disabled={!entry.available || isSubmitting}
-                          onChange={(e) => toggleEntry(entry, e.target.checked)}
-                        />
-                      }
-                      label={
-                        <Box
-                          sx={{
-                            display: 'flex',
-                            alignItems: 'baseline',
-                            gap: 1,
-                            minWidth: 0,
-                            opacity: entry.available ? 1 : 0.55,
-                          }}
+              {/* Playlist entry selection: one checkbox per video */}
+              {isPlaylistMode && !isLoading && !errorMessage && (
+                <div>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold text-foreground">
+                        {t('dialog.playlistVideosTitle')}
+                      </span>
+                      <Badge variant="outline">
+                        {t('dialog.playlistSelectedCount', {
+                          selected: selectedCount,
+                          total: playlistEntries.length,
+                        })}
+                      </Badge>
+                    </div>
+                    {playlistEntries.length > 0 && (
+                      <div className="flex gap-1.5">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={selectAllEntries}
+                          disabled={isSubmitting}
                         >
-                          <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>
-                            {entry.index}.
-                          </Typography>
-                          <Typography
-                            variant="body2"
-                            sx={{
-                              flex: 1,
-                              minWidth: 0,
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                            }}
+                          {t('dialog.playlistSelectAll')}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setSelectedUrls(new Set())}
+                          disabled={isSubmitting}
+                        >
+                          {t('dialog.playlistSelectNone')}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  {playlistEntries.length === 0 ? (
+                    <Alert>
+                      <AlertDescription>{t('dialog.playlistEmpty')}</AlertDescription>
+                    </Alert>
+                  ) : (
+                    <div className="max-h-[260px] overflow-y-auto rounded-[10px] border border-border p-1">
+                      {playlistEntries.map((entry) => {
+                        const checkboxId = `playlist-entry-${entry.index}`;
+                        return (
+                          <label
+                            key={`${entry.index}-${entry.url}`}
+                            htmlFor={checkboxId}
+                            className={cn(
+                              'flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted/60',
+                              !entry.available && 'cursor-not-allowed opacity-55',
+                            )}
                           >
-                            {entry.available
-                              ? entry.title
-                              : t('dialog.playlistUnavailableEntry')}
-                          </Typography>
-                          {entry.durationSeconds ? (
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                              sx={{ flexShrink: 0 }}
-                            >
-                              {formatDuration(entry.durationSeconds)}
-                            </Typography>
-                          ) : null}
-                        </Box>
+                            <Checkbox
+                              id={checkboxId}
+                              checked={selectedUrls.has(entry.url)}
+                              disabled={!entry.available || isSubmitting}
+                              onCheckedChange={(checked) => toggleEntry(entry, checked === true)}
+                            />
+                            <span className="shrink-0 text-xs text-muted-foreground">
+                              {entry.index}.
+                            </span>
+                            <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+                              {entry.available
+                                ? entry.title
+                                : t('dialog.playlistUnavailableEntry')}
+                            </span>
+                            {entry.durationSeconds ? (
+                              <span className="shrink-0 text-xs text-muted-foreground">
+                                {formatDuration(entry.durationSeconds)}
+                              </span>
+                            ) : null}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {playlistEntries.length > 0 &&
+                    (playlistEntries.length >=
+                      (probeResult?.entriesLimit ?? Number.POSITIVE_INFINITY) ||
+                      (probeResult?.playlistTotal ?? 0) > playlistEntries.length) && (
+                      <p className="mt-1.5 text-xs text-muted-foreground">
+                        {t('dialog.playlistTruncated', {
+                          count: probeResult?.entriesLimit ?? playlistEntries.length,
+                        })}
+                      </p>
+                    )}
+
+                  {selectedCount === 0 && playlistEntries.length > 0 && (
+                    <p className="mt-1.5 text-xs text-muted-foreground">
+                      {t('dialog.playlistNoSelection')}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <Separator />
+
+              {/* Type Selector: Video vs Audio */}
+              <div>
+                <div className="mb-2 text-sm font-bold text-foreground">
+                  {t('dialog.typeSelector')}
+                </div>
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  value={category}
+                  onValueChange={(value) => {
+                    if (value === 'video' || value === 'audio') {
+                      setCategory(value);
+                    }
+                  }}
+                  className="grid w-full grid-cols-2"
+                >
+                  <ToggleGroupItem value="video" className="gap-2 py-2.5 font-semibold">
+                    <Video className="h-4 w-4" />
+                    {t('common.video')}
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="audio" className="gap-2 py-2.5 font-semibold">
+                    <Music className="h-4 w-4" />
+                    {t('common.audio')}
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+
+              {/* Contextual Format Selector */}
+              <div>
+                <div className="mb-2 text-sm font-bold text-foreground">
+                  {t('dialog.formatSelector')}
+                </div>
+                {category === 'video' ? (
+                  <ToggleGroup
+                    type="single"
+                    variant="outline"
+                    value={videoFormat}
+                    onValueChange={(value) => {
+                      if (value === 'mp4' || value === 'mov') {
+                        setVideoFormat(value);
                       }
-                      sx={{ display: 'flex', width: '100%', m: 0, py: 0.25, px: 1 }}
-                    />
-                  ))}
-                </Box>
-              )}
-
-              {playlistEntries.length > 0 &&
-                (playlistEntries.length >= (probeResult?.entriesLimit ?? Number.POSITIVE_INFINITY) ||
-                  (probeResult?.playlistTotal ?? 0) > playlistEntries.length) && (
-                  <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
-                    {t('dialog.playlistTruncated', {
-                      count: probeResult?.entriesLimit ?? playlistEntries.length,
-                    })}
-                  </Typography>
+                    }}
+                    className="grid w-full grid-cols-2"
+                  >
+                    <ToggleGroupItem value="mp4" className="font-semibold">
+                      MP4
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="mov" className="font-semibold">
+                      MOV
+                    </ToggleGroupItem>
+                  </ToggleGroup>
+                ) : (
+                  <ToggleGroup
+                    type="single"
+                    variant="outline"
+                    value={audioFormat}
+                    onValueChange={(value) => {
+                      if (value === 'mp3' || value === 'flac') {
+                        setAudioFormat(value);
+                      }
+                    }}
+                    className="grid w-full grid-cols-2"
+                  >
+                    <ToggleGroupItem value="mp3" className="font-semibold">
+                      MP3
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="flac" className="font-semibold">
+                      FLAC
+                    </ToggleGroupItem>
+                  </ToggleGroup>
                 )}
+              </div>
 
-              {selectedCount === 0 && playlistEntries.length > 0 && (
-                <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
-                  {t('dialog.playlistNoSelection')}
-                </Typography>
-              )}
-            </Box>
-          )}
+              {/* Quality Options Section */}
+              <div>
+                <div className="mb-3 text-sm font-bold text-foreground">
+                  {t('dialog.qualitySelector')}
+                </div>
 
-          <Divider />
-
-          {/* Type Selector: Video vs Audio */}
-          <Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-              {t('dialog.typeSelector')}
-            </Typography>
-            <ToggleButtonGroup
-              value={category}
-              exclusive
-              onChange={handleCategoryChange}
-              fullWidth
-              size="medium"
-            >
-              <ToggleButton value="video" sx={{ gap: 1, py: 1 }}>
-                <VideocamIcon fontSize="small" />
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  {t('common.video')}
-                </Typography>
-              </ToggleButton>
-              <ToggleButton value="audio" sx={{ gap: 1, py: 1 }}>
-                <AudiotrackIcon fontSize="small" />
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  {t('common.audio')}
-                </Typography>
-              </ToggleButton>
-            </ToggleButtonGroup>
-          </Box>
-
-          {/* Contextual Format Selector */}
-          <Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-              {t('dialog.formatSelector')}
-            </Typography>
-            {category === 'video' ? (
-              <ToggleButtonGroup
-                value={videoFormat}
-                exclusive
-                onChange={handleVideoFormatChange}
-                fullWidth
-                size="small"
-              >
-                <ToggleButton value="mp4" sx={{ fontWeight: 600, py: 0.75 }}>
-                  MP4
-                </ToggleButton>
-                <ToggleButton value="mov" sx={{ fontWeight: 600, py: 0.75 }}>
-                  MOV
-                </ToggleButton>
-              </ToggleButtonGroup>
-            ) : (
-              <ToggleButtonGroup
-                value={audioFormat}
-                exclusive
-                onChange={handleAudioFormatChange}
-                fullWidth
-                size="small"
-              >
-                <ToggleButton value="mp3" sx={{ fontWeight: 600, py: 0.75 }}>
-                  MP3
-                </ToggleButton>
-                <ToggleButton value="flac" sx={{ fontWeight: 600, py: 0.75 }}>
-                  FLAC
-                </ToggleButton>
-              </ToggleButtonGroup>
-            )}
-          </Box>
-
-          {/* Quality Options Section */}
-          <Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1.5 }}>
-              {t('dialog.qualitySelector')}
-            </Typography>
-
-            {category === 'video' ? (
-              <RadioGroup
-                value={videoQuality}
-                onChange={(e) => setVideoQuality(e.target.value as VideoQuality)}
-              >
-                <Stack spacing={1}>
-                  {videoQualities.map((vq) => {
-                    const sizeStr = getApproxSizeForQuality(vq.quality);
-                    const isSelected = videoQuality === vq.quality;
-                    return (
-                      <Paper
-                        key={vq.quality}
-                        variant="outlined"
-                        onClick={() => setVideoQuality(vq.quality)}
-                        sx={{
-                          p: 1.25,
-                          px: 2,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          borderRadius: '10px',
-                          borderColor: isSelected ? 'primary.main' : 'divider',
-                          bgcolor: isSelected ? 'action.selected' : 'transparent',
-                          '&:hover': {
-                            bgcolor: 'action.hover',
-                          },
-                        }}
-                      >
-                        <FormControlLabel
-                          value={vq.quality}
-                          control={<Radio size="small" />}
-                          label={
-                            <Typography
-                              variant="body2"
-                              sx={{ fontWeight: isSelected ? 700 : 500 }}
+                {category === 'video' ? (
+                  <RadioGroup
+                    value={videoQuality}
+                    onValueChange={(val) => setVideoQuality(val as VideoQuality)}
+                    className="flex flex-col gap-2"
+                  >
+                    {videoQualities.map((vq) => {
+                      const sizeStr = getApproxSizeForQuality(vq.quality);
+                      const isSelected = videoQuality === vq.quality;
+                      const itemId = `video-quality-${vq.quality}`;
+                      return (
+                        <div
+                          key={vq.quality}
+                          onClick={() => setVideoQuality(vq.quality)}
+                          className={cn(
+                            'flex cursor-pointer items-center justify-between rounded-[10px] border px-4 py-2.5 transition-colors hover:bg-muted/60',
+                            isSelected
+                              ? 'border-primary bg-primary/5'
+                              : 'border-border bg-transparent',
+                          )}
+                        >
+                          <div className="flex flex-1 items-center gap-3">
+                            <RadioGroupItem value={vq.quality} id={itemId} />
+                            <Label
+                              htmlFor={itemId}
+                              className={cn(
+                                'cursor-pointer text-sm',
+                                isSelected ? 'font-bold' : 'font-medium',
+                              )}
                             >
                               {vq.label}
-                            </Typography>
-                          }
-                          sx={{ m: 0, flex: 1 }}
-                        />
-                        {sizeStr && (
-                          <Typography
-                            variant="caption"
-                            color="text.secondary"
-                            sx={{ fontWeight: 600 }}
-                          >
-                            {sizeStr}
-                          </Typography>
-                        )}
-                      </Paper>
-                    );
-                  })}
-                </Stack>
-              </RadioGroup>
-            ) : audioFormat === 'mp3' ? (
-              <RadioGroup
-                value={mp3Quality}
-                onChange={(e) => setMp3Quality(e.target.value as Mp3Quality)}
-              >
-                <Stack spacing={1}>
-                  {[
-                    { quality: 'k320' as Mp3Quality, label: '320 kb/s' },
-                    { quality: 'k256' as Mp3Quality, label: '256 kb/s' },
-                    { quality: 'k192' as Mp3Quality, label: '192 kb/s' },
-                    { quality: 'k128' as Mp3Quality, label: '128 kb/s' },
-                  ].map((mq) => {
-                    const isSelected = mp3Quality === mq.quality;
-                    return (
-                      <Paper
-                        key={mq.quality}
-                        variant="outlined"
-                        onClick={() => setMp3Quality(mq.quality)}
-                        sx={{
-                          p: 1.25,
-                          px: 2,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          borderRadius: '10px',
-                          borderColor: isSelected ? 'primary.main' : 'divider',
-                          bgcolor: isSelected ? 'action.selected' : 'transparent',
-                          '&:hover': {
-                            bgcolor: 'action.hover',
-                          },
-                        }}
-                      >
-                        <FormControlLabel
-                          value={mq.quality}
-                          control={<Radio size="small" />}
-                          label={
-                            <Typography
-                              variant="body2"
-                              sx={{ fontWeight: isSelected ? 700 : 500 }}
+                            </Label>
+                          </div>
+                          {sizeStr && (
+                            <span className="text-xs font-semibold text-muted-foreground">
+                              {sizeStr}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </RadioGroup>
+                ) : audioFormat === 'mp3' ? (
+                  <RadioGroup
+                    value={mp3Quality}
+                    onValueChange={(val) => setMp3Quality(val as Mp3Quality)}
+                    className="flex flex-col gap-2"
+                  >
+                    {[
+                      { quality: 'k320' as Mp3Quality, label: '320 kb/s' },
+                      { quality: 'k256' as Mp3Quality, label: '256 kb/s' },
+                      { quality: 'k192' as Mp3Quality, label: '192 kb/s' },
+                      { quality: 'k128' as Mp3Quality, label: '128 kb/s' },
+                    ].map((mq) => {
+                      const isSelected = mp3Quality === mq.quality;
+                      const itemId = `mp3-quality-${mq.quality}`;
+                      return (
+                        <div
+                          key={mq.quality}
+                          onClick={() => setMp3Quality(mq.quality)}
+                          className={cn(
+                            'flex cursor-pointer items-center justify-between rounded-[10px] border px-4 py-2.5 transition-colors hover:bg-muted/60',
+                            isSelected
+                              ? 'border-primary bg-primary/5'
+                              : 'border-border bg-transparent',
+                          )}
+                        >
+                          <div className="flex flex-1 items-center gap-3">
+                            <RadioGroupItem value={mq.quality} id={itemId} />
+                            <Label
+                              htmlFor={itemId}
+                              className={cn(
+                                'cursor-pointer text-sm',
+                                isSelected ? 'font-bold' : 'font-medium',
+                              )}
                             >
                               {mq.label}
-                            </Typography>
-                          }
-                          sx={{ m: 0 }}
-                        />
-                      </Paper>
-                    );
-                  })}
-                </Stack>
-              </RadioGroup>
-            ) : (
-              <Paper
-                variant="outlined"
-                sx={{
-                  p: 2,
-                  borderRadius: '10px',
-                  bgcolor: 'action.hover',
-                  borderColor: 'divider',
-                }}
-              >
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  FLAC · {t('dialog.losslessQuality')}
-                </Typography>
-              </Paper>
-            )}
-          </Box>
+                            </Label>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </RadioGroup>
+                ) : (
+                  <div className="rounded-[10px] border border-border bg-muted/50 p-4">
+                    <p className="text-sm font-semibold text-foreground">
+                      FLAC · {t('dialog.losslessQuality')}
+                    </p>
+                  </div>
+                )}
+              </div>
 
-          <Divider />
+              <Separator />
 
-          {/* Location Selector (Per-download output directory) */}
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 2,
-              p: 1.5,
-              borderRadius: '10px',
-              bgcolor: (tTheme) =>
-                tTheme.palette.mode === 'dark'
-                  ? 'rgba(255,255,255,0.03)'
-                  : 'rgba(0,0,0,0.02)',
-              border: 1,
-              borderColor: 'divider',
-            }}
-          >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0, flex: 1 }}>
-              <Button
-                variant="outlined"
-                size="small"
-                startIcon={<FolderOpenIcon />}
-                onClick={handlePickDirectory}
-                disabled={isSubmitting}
-                aria-label={t('dialog.chooseLocationAria')}
-                sx={{
-                  borderRadius: '8px',
-                  textTransform: 'none',
-                  fontWeight: 600,
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                }}
-              >
-                {t('dialog.chooseLocation')}
-              </Button>
-              <Tooltip title={selectedDirectory}>
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    fontSize: '0.85rem',
-                  }}
-                >
-                  {selectedDirectory}
-                </Typography>
-              </Tooltip>
-            </Box>
-          </Box>
+              {/* Location Selector (Per-download output directory) */}
+              <div className="flex items-center justify-between gap-4 rounded-[10px] border border-border bg-muted/30 p-3">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handlePickDirectory}
+                    disabled={isSubmitting}
+                    aria-label={t('dialog.chooseLocationAria')}
+                    className="shrink-0 whitespace-nowrap font-semibold"
+                  >
+                    <FolderOpen className="h-4 w-4" />
+                    {t('dialog.chooseLocation')}
+                  </Button>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="truncate text-sm text-muted-foreground">
+                        {selectedDirectory}
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>{selectedDirectory}</TooltipContent>
+                  </Tooltip>
+                </div>
+              </div>
 
-          {submitError && (
-            <Alert severity="error" onClose={() => setSubmitError(null)}>
-              {submitError}
-            </Alert>
-          )}
-        </Stack>
-      </DialogContent>
+              {/* Subtitles option (single video only, when subtitles are available) */}
+              {!isPlaylistMode &&
+                !isLoading &&
+                !errorMessage &&
+                category === 'video' &&
+                availableSubtitles.length > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-border bg-muted/30 p-3">
+                    <label
+                      htmlFor="enable-subtitles-checkbox"
+                      className="flex cursor-pointer items-center gap-2.5"
+                    >
+                      <Checkbox
+                        id="enable-subtitles-checkbox"
+                        checked={subtitlesEnabled}
+                        disabled={isSubmitting}
+                        onCheckedChange={(checked) => setSubtitlesEnabled(checked === true)}
+                      />
+                      <span className="text-sm font-medium text-foreground">
+                        {t('dialog.subtitlesEnable')}
+                      </span>
+                    </label>
 
-      <DialogActions sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
-        <Button
-          variant="outlined"
-          color="inherit"
-          onClick={onClose}
-          disabled={isSubmitting}
-          sx={{ borderRadius: '10px', px: 2.5 }}
-        >
-          {t('common.cancel')}
-        </Button>
-        <Button
-          variant="contained"
-          color="primary"
-          onClick={handleConfirm}
-          disabled={confirmDisabled}
-          startIcon={<DownloadIcon />}
-          sx={{ borderRadius: '10px', px: 3, fontWeight: 700 }}
-        >
-          {isPlaylistMode
-            ? t('dialog.playlistConfirm', { count: selectedCount })
-            : t('dialog.startDownload')}
-        </Button>
-      </DialogActions>
-    </Dialog>
+                    <Select
+                      value={subtitleLanguage}
+                      onValueChange={setSubtitleLanguage}
+                      disabled={!subtitlesEnabled || isSubmitting}
+                    >
+                      <SelectTrigger
+                        aria-label={t('dialog.subtitlesLanguage')}
+                        className="w-[200px]"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {availableSubtitles.map((track) => (
+                          <SelectItem key={track.languageCode} value={track.languageCode}>
+                            {track.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
+              {submitError && (
+                <Alert variant="destructive" className="relative pr-10">
+                  <AlertDescription>{submitError}</AlertDescription>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setSubmitError(null)}
+                    aria-label={t('common.close')}
+                    className="absolute top-2 right-2 h-6 w-6"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                </Alert>
+              )}
+            </div>
+          </div>
+
+          <DialogFooter className="border-t border-border px-5 py-4 sm:px-6">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              disabled={isSubmitting}
+              className="rounded-[10px] px-5"
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirm}
+              disabled={confirmDisabled}
+              className="rounded-[10px] px-6 font-bold"
+            >
+              <Download className="h-4 w-4" />
+              {isPlaylistMode
+                ? t('dialog.playlistConfirm', { count: selectedCount })
+                : t('dialog.startDownload')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </TooltipProvider>
   );
 };

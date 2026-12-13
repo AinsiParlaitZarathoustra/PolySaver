@@ -3,35 +3,35 @@
 
 import React, { useState } from 'react';
 import {
-  Box,
-  Card,
-  CardContent,
-  Typography,
-  LinearProgress,
-  Chip,
-  Stack,
-  Alert,
-  Tooltip,
-  IconButton,
-  Button,
-  Collapse,
-} from '@mui/material';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
-import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
-import PlaylistPlayIcon from '@mui/icons-material/PlaylistPlay';
-import ExpandLessIcon from '@mui/icons-material/ExpandLess';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import ErrorIcon from '@mui/icons-material/Error';
-import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
-import MovieIcon from '@mui/icons-material/Movie';
-import MusicNoteIcon from '@mui/icons-material/MusicNote';
-import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-import FolderOpenIcon from '@mui/icons-material/FolderOpen';
-import PlayArrowIcon from '@mui/icons-material/PlayArrow';
-import CloseIcon from '@mui/icons-material/Close';
-import RefreshIcon from '@mui/icons-material/Refresh';
+  AlertCircle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Film,
+  FolderOpen,
+  Hourglass,
+  Info,
+  ListVideo,
+  Music,
+  Play,
+  RefreshCw,
+  X,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
+import { Progress } from '@/components/ui/progress';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 import type { DownloadErrorCode, DownloadJobDto, DownloadStatus, Language } from '../ipc/contracts';
 import { MAX_RETRY_ATTEMPTS } from '../ipc/contracts';
 import { defaultIpcClient } from '../ipc/client';
@@ -67,38 +67,40 @@ export const DownloadQueue: React.FC<DownloadQueueProps> = ({
   }
 
   return (
-    <Stack spacing={2} sx={{ mt: 3 }}>
-      <Typography variant="h6" sx={{ fontWeight: 700 }}>
-        {t('queue.title')} ({jobs.length})
-      </Typography>
+    <TooltipProvider delayDuration={300}>
+      <section className="mt-6 flex flex-col gap-4">
+        <h2 className="text-lg font-bold tracking-tight text-foreground">
+          {t('queue.title')} ({jobs.length})
+        </h2>
 
-      {groupQueueItems(jobs).map((item) =>
-        item.kind === 'playlist' ? (
-          <PlaylistGroupCard
-            key={`playlist-${item.id}`}
-            title={item.title}
-            jobs={item.jobs}
-            onDismissJob={onDismissJob}
-            onCancelJob={onCancelJob}
-            onRetryJob={onRetryJob}
-            onUpdateEngine={onUpdateEngine}
-            isUpdatingEngine={isUpdatingEngine}
-            onError={onError}
-          />
-        ) : (
-          <DownloadJobCard
-            key={item.job.id}
-            job={item.job}
-            onDismiss={onDismissJob ? () => onDismissJob(item.job.id) : undefined}
-            onCancel={onCancelJob ? () => onCancelJob(item.job.id) : undefined}
-            onRetry={onRetryJob ? () => onRetryJob(item.job.id) : undefined}
-            onUpdateEngine={onUpdateEngine}
-            isUpdatingEngine={isUpdatingEngine}
-            onError={onError}
-          />
-        ),
-      )}
-    </Stack>
+        {groupQueueItems(jobs).map((item) =>
+          item.kind === 'playlist' ? (
+            <PlaylistGroupCard
+              key={`playlist-${item.id}`}
+              title={item.title}
+              jobs={item.jobs}
+              onDismissJob={onDismissJob}
+              onCancelJob={onCancelJob}
+              onRetryJob={onRetryJob}
+              onUpdateEngine={onUpdateEngine}
+              isUpdatingEngine={isUpdatingEngine}
+              onError={onError}
+            />
+          ) : (
+            <DownloadJobCard
+              key={item.job.id}
+              job={item.job}
+              onDismiss={onDismissJob ? () => onDismissJob(item.job.id) : undefined}
+              onCancel={onCancelJob ? () => onCancelJob(item.job.id) : undefined}
+              onRetry={onRetryJob ? () => onRetryJob(item.job.id) : undefined}
+              onUpdateEngine={onUpdateEngine}
+              isUpdatingEngine={isUpdatingEngine}
+              onError={onError}
+            />
+          ),
+        )}
+      </section>
+    </TooltipProvider>
   );
 };
 
@@ -178,46 +180,44 @@ const PlaylistGroupCard: React.FC<{
 
   return (
     <Card
-      variant="outlined"
-      sx={{
-        p: 2.5,
-        borderRadius: 3,
-        bgcolor: (theme) => (theme.palette.mode === 'dark' ? '#131b2e' : '#ffffff'),
-        borderColor: (theme) =>
-          allDone && failed.length > 0
-            ? theme.palette.error.main
-            : allDone
-              ? theme.palette.success.main
-              : 'divider',
-      }}
+      className={cn(
+        'rounded-2xl border bg-card p-5 shadow-xs transition-colors',
+        allDone && failed.length > 0
+          ? 'border-destructive'
+          : allDone
+            ? 'border-emerald-500'
+            : 'border-border',
+      )}
     >
-      <CardContent sx={{ p: '0 !important' }}>
-        <Stack spacing={1.5}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Tooltip title={toggleLabel} arrow>
-              <IconButton
-                size="small"
-                onClick={() => setExpanded((open) => !open)}
-                aria-label={toggleLabel}
-                aria-expanded={expanded}
-              >
-                {expanded ? <KeyboardArrowDownIcon /> : <KeyboardArrowRightIcon />}
-              </IconButton>
+      <CardContent className="p-0">
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-3">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setExpanded((open) => !open)}
+                  aria-label={toggleLabel}
+                  aria-expanded={expanded}
+                  className="h-8 w-8 shrink-0"
+                >
+                  {expanded ? (
+                    <ChevronDown className="h-4 w-4" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{toggleLabel}</TooltipContent>
             </Tooltip>
-            <PlaylistPlayIcon color="primary" />
-            <Box sx={{ minWidth: 0, flex: 1 }}>
-              <Typography
-                variant="subtitle1"
-                sx={{
-                  fontWeight: 600,
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                {title}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
+
+            <ListVideo className="h-5 w-5 shrink-0 text-primary" />
+
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-base font-semibold text-foreground">{title}</div>
+              <div className="text-sm text-muted-foreground">
                 {allDone
                   ? t('queue.playlist.summary', {
                       completed: completed.length,
@@ -231,80 +231,88 @@ const PlaylistGroupCard: React.FC<{
                     ]
                       .filter(Boolean)
                       .join(' · ')}
-              </Typography>
-            </Box>
+              </div>
+            </div>
 
-            <Chip
-              size="small"
-              label={t('queue.playlist.label')}
-              variant="outlined"
-              color="primary"
-              sx={{ fontWeight: 600, flexShrink: 0 }}
-            />
+            <Badge
+              variant="outline"
+              className="shrink-0 border-primary/50 font-semibold text-primary"
+            >
+              {t('queue.playlist.label')}
+            </Badge>
 
             {failed.length > 0 && onRetryJob && (
               <Button
-                size="small"
-                startIcon={<RefreshIcon />}
+                type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => failed.forEach((j) => onRetryJob(j.id))}
-                sx={{ flexShrink: 0 }}
+                className="shrink-0 text-primary hover:text-primary"
               >
+                <RefreshCw className="h-3.5 w-3.5" />
                 {t('queue.playlist.retryFailed', { count: failed.length })}
               </Button>
             )}
             {active.length > 0 && onCancelJob && (
               <Button
-                size="small"
-                color="inherit"
+                type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => active.forEach((j) => void onCancelJob(j.id))}
-                sx={{ flexShrink: 0 }}
+                className="shrink-0"
               >
                 {t('queue.playlist.cancelAll')}
               </Button>
             )}
             {allDone && onDismissJob && (
-              <Tooltip title={t('queue.playlist.dismiss')} arrow>
-                <IconButton
-                  size="small"
-                  onClick={() => jobs.forEach((j) => void onDismissJob(j.id))}
-                  aria-label={t('queue.playlist.dismiss')}
-                  sx={{ color: 'text.secondary', flexShrink: 0 }}
-                >
-                  <CloseIcon fontSize="small" />
-                </IconButton>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => jobs.forEach((j) => void onDismissJob(j.id))}
+                    aria-label={t('queue.playlist.dismiss')}
+                    className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t('queue.playlist.dismiss')}</TooltipContent>
               </Tooltip>
             )}
-          </Box>
+          </div>
 
           {!allDone && (
-            <LinearProgress
-              variant="determinate"
+            <Progress
               value={overallPercent}
               aria-label={t('queue.playlist.progress', {
                 done: completed.length,
                 total: jobs.length,
               })}
-              sx={{ height: 6, borderRadius: 3 }}
+              className="h-1.5"
             />
           )}
 
-          <Collapse in={expanded} unmountOnExit>
-            <Stack spacing={1.5} sx={{ pt: 0.5 }}>
-              {jobs.map((job) => (
-                <DownloadJobCard
-                  key={job.id}
-                  job={job}
-                  onDismiss={onDismissJob ? () => onDismissJob(job.id) : undefined}
-                  onCancel={onCancelJob ? () => onCancelJob(job.id) : undefined}
-                  onRetry={onRetryJob ? () => onRetryJob(job.id) : undefined}
-                  onUpdateEngine={onUpdateEngine}
-                  isUpdatingEngine={isUpdatingEngine}
-                  onError={onError}
-                />
-              ))}
-            </Stack>
-          </Collapse>
-        </Stack>
+          <Collapsible open={expanded}>
+            <CollapsibleContent>
+              <div className="flex flex-col gap-3 pt-1">
+                {jobs.map((job) => (
+                  <DownloadJobCard
+                    key={job.id}
+                    job={job}
+                    onDismiss={onDismissJob ? () => onDismissJob(job.id) : undefined}
+                    onCancel={onCancelJob ? () => onCancelJob(job.id) : undefined}
+                    onRetry={onRetryJob ? () => onRetryJob(job.id) : undefined}
+                    onUpdateEngine={onUpdateEngine}
+                    isUpdatingEngine={isUpdatingEngine}
+                    onError={onError}
+                  />
+                ))}
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
+        </div>
       </CardContent>
     </Card>
   );
@@ -370,9 +378,10 @@ const DownloadJobCard: React.FC<{
 
   const errorCode = job.errorDetails?.code as DownloadErrorCode | undefined;
 
-  const errorMessage = errorCode && t(`errors.${errorCode}`) !== `errors.${errorCode}`
-    ? t(`errors.${errorCode}`)
-    : job.errorDetails?.message || job.errorMessage || t('errors.UNKNOWN_ERROR');
+  const errorMessage =
+    errorCode && t(`errors.${errorCode}`) !== `errors.${errorCode}`
+      ? t(`errors.${errorCode}`)
+      : job.errorDetails?.message || job.errorMessage || t('errors.UNKNOWN_ERROR');
 
   const handleReveal = async () => {
     try {
@@ -404,371 +413,265 @@ const DownloadJobCard: React.FC<{
 
   return (
     <Card
-      variant="outlined"
-      sx={{
-        p: 2.5,
-        borderRadius: 3,
-        bgcolor: (theme) =>
-          theme.palette.mode === 'dark' ? '#131b2e' : '#ffffff',
-        borderColor: (theme) =>
-          isFailed
-            ? theme.palette.error.main
-            : isCompleted
-              ? theme.palette.success.main
-              : 'divider',
-        transition: 'all 0.2s ease-in-out',
-        position: 'relative',
-      }}
+      className={cn(
+        'relative rounded-2xl border bg-card p-5 shadow-xs transition-all',
+        isFailed
+          ? 'border-destructive'
+          : isCompleted
+            ? 'border-emerald-500'
+            : 'border-border',
+      )}
     >
-      <CardContent sx={{ p: '0 !important' }}>
-        <Stack spacing={1.5}>
-          {/* Top Row: Icon + Title/URL + Format Chip + Status / Actions */}
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 2,
-            }}
-          >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flex: 1, minWidth: 0 }}>
+      <CardContent className="p-0">
+        <div className="flex flex-col gap-3">
+          {/* Top Row: Icon + Title/URL + Format Badge + Status / Actions */}
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
               {isVideo ? (
-                <MovieIcon color="primary" />
+                <Film className="h-5 w-5 shrink-0 text-primary" />
               ) : (
-                <MusicNoteIcon color="secondary" />
+                <Music className="h-5 w-5 shrink-0 text-muted-foreground" />
               )}
-              <Box sx={{ minWidth: 0, flex: 1 }}>
-                <Typography
-                  variant="subtitle1"
-                  sx={{
-                    fontWeight: 600,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-base font-semibold text-foreground">
                   {job.title || job.url}
-                </Typography>
-                <Typography
-                  component="button"
+                </div>
+                <button
                   type="button"
                   onClick={handleOpenSourceUrl}
-                  sx={{
-                    all: 'unset',
-                    cursor: 'pointer',
-                    color: 'text.secondary',
-                    fontSize: '0.75rem',
-                    lineHeight: 1.4,
-                    display: 'block',
-                    maxWidth: '100%',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    textAlign: 'left',
-                    '&:hover': {
-                      textDecoration: 'underline',
-                    },
-                    '&:focus-visible': {
-                      outline: '2px solid',
-                      outlineColor: 'primary.main',
-                      borderRadius: '2px',
-                    },
-                  }}
+                  className="block max-w-full cursor-pointer truncate text-left text-xs leading-snug text-muted-foreground hover:underline focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-primary"
                 >
                   {job.url}
-                </Typography>
-              </Box>
-            </Box>
+                </button>
+              </div>
+            </div>
 
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
-              <Chip
-                size="small"
-                label={`${formatLabel}${qualityLabel ? ` • ${qualityLabel}` : ''}`}
-                variant="outlined"
-                color="primary"
-                sx={{ fontWeight: 600 }}
-              />
+            <div className="flex shrink-0 items-center gap-2">
+              <Badge
+                variant="outline"
+                className="border-primary/50 font-semibold text-primary"
+              >
+                {`${formatLabel}${qualityLabel ? ` • ${qualityLabel}` : ''}`}
+              </Badge>
 
               {/* Automatic retry counter (transient failures) */}
               {!isTerminal && (job.retryCount ?? 0) > 0 && (
-                <Chip
-                  size="small"
-                  color="warning"
-                  variant="outlined"
-                  label={t('queue.retryAttempt', {
+                <Badge
+                  variant="outline"
+                  className="border-amber-500/60 text-xs text-amber-600 dark:text-amber-400"
+                >
+                  {t('queue.retryAttempt', {
                     current: job.retryCount,
                     max: MAX_RETRY_ATTEMPTS,
                   })}
-                  sx={{ height: 22, fontSize: '0.72rem' }}
-                />
+                </Badge>
               )}
 
               <StatusChip status={job.status} />
 
               {/* Completed Action Buttons */}
               {isCompleted && (
-                <Stack direction="row" spacing={0.5} sx={{ ml: 0.5 }}>
-                  <Tooltip title={t('queue.actions.showInFolder')} arrow>
-                    <IconButton
-                      size="small"
-                      onClick={handleReveal}
-                      aria-label={t('queue.actions.showInFolderAria')}
-                      sx={{
-                        border: '1px solid',
-                        borderColor: (theme) =>
-                          theme.palette.mode === 'dark'
-                            ? 'rgba(255, 255, 255, 0.15)'
-                            : 'rgba(0, 0, 0, 0.12)',
-                        bgcolor: (theme) =>
-                          theme.palette.mode === 'dark'
-                            ? 'rgba(255, 255, 255, 0.05)'
-                            : 'rgba(0, 0, 0, 0.03)',
-                        '&:hover': {
-                          bgcolor: 'action.hover',
-                        },
-                      }}
-                    >
-                      <FolderOpenIcon fontSize="small" />
-                    </IconButton>
+                <div className="ml-1 flex items-center gap-1">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={handleReveal}
+                        aria-label={t('queue.actions.showInFolderAria')}
+                        className="h-8 w-8"
+                      >
+                        <FolderOpen className="h-4 w-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('queue.actions.showInFolder')}</TooltipContent>
                   </Tooltip>
 
-                  <Tooltip title={t('queue.actions.openFile')} arrow>
-                    <IconButton
-                      size="small"
-                      onClick={handleOpen}
-                      aria-label={t('queue.actions.openFileAria')}
-                      color="primary"
-                      sx={{
-                        border: '1px solid',
-                        borderColor: 'primary.main',
-                        bgcolor: (theme) =>
-                          theme.palette.mode === 'dark'
-                            ? 'rgba(59, 130, 246, 0.12)'
-                            : 'rgba(37, 99, 235, 0.08)',
-                        '&:hover': {
-                          bgcolor: 'primary.main',
-                          color: '#ffffff',
-                        },
-                      }}
-                    >
-                      <PlayArrowIcon fontSize="small" />
-                    </IconButton>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={handleOpen}
+                        aria-label={t('queue.actions.openFileAria')}
+                        className="h-8 w-8 border-primary text-primary hover:bg-primary hover:text-primary-foreground"
+                      >
+                        <Play className="h-4 w-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('queue.actions.openFile')}</TooltipContent>
                   </Tooltip>
-                </Stack>
+                </div>
               )}
 
               {/* Retry Action Button (failed jobs only) */}
               {isFailed && onRetry && (
-                <Tooltip title={t('queue.actions.retryAria')} arrow>
-                  <IconButton
-                    size="small"
-                    onClick={onRetry}
-                    aria-label={t('queue.actions.retryAria')}
-                    color="primary"
-                    sx={{
-                      border: '1px solid',
-                      borderColor: 'primary.main',
-                      '&:hover': {
-                        bgcolor: 'action.hover',
-                      },
-                    }}
-                  >
-                    <RefreshIcon fontSize="small" />
-                  </IconButton>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={onRetry}
+                      aria-label={t('queue.actions.retryAria')}
+                      className="h-8 w-8 border-primary text-primary hover:bg-primary/10"
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{t('queue.actions.retryAria')}</TooltipContent>
                 </Tooltip>
               )}
 
               {/* Cancel Action Button (for active / queued jobs) */}
               {isCancellable && onCancel && (
-                <Tooltip title={t('queue.actions.cancelAria')} arrow>
-                  <IconButton
-                    size="small"
-                    onClick={onCancel}
-                    aria-label={t('queue.actions.cancelAria')}
-                    sx={{
-                      color: 'text.secondary',
-                      '&:hover': {
-                        color: 'error.main',
-                        bgcolor: 'action.hover',
-                      },
-                    }}
-                  >
-                    <CloseIcon fontSize="small" />
-                  </IconButton>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={onCancel}
+                      aria-label={t('queue.actions.cancelAria')}
+                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{t('queue.actions.cancelAria')}</TooltipContent>
                 </Tooltip>
               )}
 
               {/* Dismiss Action Button (for terminal jobs) */}
               {isTerminal && onDismiss && (
-                <Tooltip title={t('queue.actions.dismissAria')} arrow>
-                  <IconButton
-                    size="small"
-                    onClick={onDismiss}
-                    aria-label={t('queue.actions.dismissAria')}
-                    sx={{
-                      color: 'text.secondary',
-                      '&:hover': {
-                        color: 'error.main',
-                        bgcolor: 'action.hover',
-                      },
-                    }}
-                  >
-                    <CloseIcon fontSize="small" />
-                  </IconButton>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={onDismiss}
+                      aria-label={t('queue.actions.dismissAria')}
+                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{t('queue.actions.dismissAria')}</TooltipContent>
                 </Tooltip>
               )}
-            </Box>
-          </Box>
+            </div>
+          </div>
 
           {/* Progress Bar (Determinate for Downloading, Indeterminate for Preparing/Converting) */}
           {(isDownloading || isIndeterminateProgress) && (
-            <Box sx={{ width: '100%', mt: 0.5 }}>
-              <LinearProgress
-                variant={isDownloading ? 'determinate' : 'indeterminate'}
+            <div className="mt-1 w-full">
+              <Progress
                 value={isDownloading ? (job.progressPercent ?? 0) : undefined}
-                sx={{
-                  height: 6,
-                  borderRadius: 3,
-                  bgcolor: (theme) =>
-                    theme.palette.mode === 'dark'
-                      ? 'rgba(255, 255, 255, 0.08)'
-                      : 'rgba(0, 0, 0, 0.06)',
-                  '& .MuiLinearProgress-bar': {
-                    borderRadius: 3,
-                    // Theme tokens keep the gradient consistent in light and dark modes
-                    // and cover both indeterminate bars (bar1/bar2 share this class).
-                    background: (theme) =>
-                      `linear-gradient(90deg, ${theme.palette.primary.light} 0%, ${theme.palette.primary.dark} 100%)`,
-                  },
-                }}
+                indeterminate={isIndeterminateProgress}
+                className="h-1.5"
               />
-            </Box>
+            </div>
           )}
 
           {/* Downloading Stats: Percentage on left, Speed on right */}
           {isDownloading && (
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                fontSize: '0.85rem',
-                color: 'text.secondary',
-                mt: 0.5,
-              }}
-            >
-              <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary' }}>
-                {job.progressPercent ?? 0}{currentLang === 'fr' ? ' %' : '%'}
-              </Typography>
+            <div className="mt-1 flex items-center justify-between text-sm text-muted-foreground">
+              <span className="font-semibold text-foreground">
+                {job.progressPercent ?? 0}
+                {currentLang === 'fr' ? ' %' : '%'}
+              </span>
 
-              {displaySpeed && (
-                <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                  {displaySpeed}
-                </Typography>
-              )}
-            </Box>
+              {displaySpeed && <span className="font-medium">{displaySpeed}</span>}
+            </div>
           )}
 
           {/* Error Alert if Failed */}
           {isFailed && (
-            <Alert
-              severity="error"
-              role="alert"
-              sx={{ mt: 1, alignItems: 'center' }}
-              action={
-                errorCode ? (
-                  <Tooltip title={`Code: ${errorCode}`} arrow>
-                    <Chip
-                      size="small"
-                      label={errorCode}
-                      variant="outlined"
-                      color="error"
-                      icon={<InfoOutlinedIcon fontSize="small" />}
-                      sx={{ fontSize: '0.72rem', height: 22 }}
-                    />
-                  </Tooltip>
-                ) : undefined
-              }
-            >
-              <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                {errorMessage}
-              </Typography>
+            <Alert variant="destructive" role="alert" className="mt-2">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="flex-1 space-y-1">
+                  <p className="text-sm font-medium">{errorMessage}</p>
 
-              {/* Consultable technical details: component, exit code, stderr tail */}
-              {job.errorDetails &&
-                (job.errorDetails.component ||
-                  job.errorDetails.exitCode !== undefined ||
-                  job.errorDetails.stderrTail) && (
-                  <Box sx={{ mt: 0.5 }}>
+                  {/* Consultable technical details: component, exit code, stderr tail */}
+                  {job.errorDetails &&
+                    (job.errorDetails.component ||
+                      job.errorDetails.exitCode !== undefined ||
+                      job.errorDetails.stderrTail) && (
+                      <div className="pt-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setDetailsOpen((v) => !v)}
+                          className="h-auto p-0 text-xs text-destructive hover:bg-transparent hover:underline"
+                        >
+                          {detailsOpen ? (
+                            <ChevronUp className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          )}
+                          {t('queue.errorDetails')}
+                        </Button>
+                        <Collapsible open={detailsOpen}>
+                          <CollapsibleContent>
+                            <div className="mt-1.5 space-y-0.5 pl-1 text-xs text-muted-foreground">
+                              {job.errorDetails.component && (
+                                <div>
+                                  {t('queue.errorDetailsComponent')}: {job.errorDetails.component}
+                                </div>
+                              )}
+                              {job.errorDetails.exitCode !== undefined && (
+                                <div>
+                                  {t('queue.errorDetailsExitCode')}: {job.errorDetails.exitCode}
+                                </div>
+                              )}
+                              {job.errorDetails.stderrTail && (
+                                <pre className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-muted p-2 font-mono text-[0.72rem] text-foreground">
+                                  {job.errorDetails.stderrTail}
+                                </pre>
+                              )}
+                            </div>
+                          </CollapsibleContent>
+                        </Collapsible>
+                      </div>
+                    )}
+
+                  {errorCode === 'YTDLP_UPDATE_REQUIRED' && onUpdateEngine && (
                     <Button
-                      size="small"
-                      color="inherit"
-                      onClick={() => setDetailsOpen((v) => !v)}
-                      startIcon={
-                        detailsOpen ? (
-                          <ExpandLessIcon fontSize="small" />
-                        ) : (
-                          <ExpandMoreIcon fontSize="small" />
-                        )
-                      }
-                      sx={{ textTransform: 'none', fontSize: '0.78rem', p: 0, minWidth: 0 }}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={onUpdateEngine}
+                      disabled={isUpdatingEngine}
+                      className="mt-2 border-destructive text-destructive hover:bg-destructive/10"
                     >
-                      {t('queue.errorDetails')}
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      {isUpdatingEngine ? t('engine.updating') : t('engine.updateButton')}
                     </Button>
-                    <Collapse in={detailsOpen} timeout="auto" unmountOnExit>
-                      <Box sx={{ mt: 0.75, pl: 0.5 }}>
-                        {job.errorDetails.component && (
-                          <Typography variant="caption" display="block" color="text.secondary">
-                            {t('queue.errorDetailsComponent')}: {job.errorDetails.component}
-                          </Typography>
-                        )}
-                        {job.errorDetails.exitCode !== undefined && (
-                          <Typography variant="caption" display="block" color="text.secondary">
-                            {t('queue.errorDetailsExitCode')}: {job.errorDetails.exitCode}
-                          </Typography>
-                        )}
-                        {job.errorDetails.stderrTail && (
-                          <Typography
-                            variant="caption"
-                            component="pre"
-                            sx={{
-                              display: 'block',
-                              whiteSpace: 'pre-wrap',
-                              wordBreak: 'break-word',
-                              fontFamily: 'monospace',
-                              fontSize: '0.72rem',
-                              mt: 0.5,
-                              maxHeight: 160,
-                              overflowY: 'auto',
-                              bgcolor: 'action.hover',
-                              borderRadius: 1,
-                              p: 1,
-                            }}
-                          >
-                            {job.errorDetails.stderrTail}
-                          </Typography>
-                        )}
-                      </Box>
-                    </Collapse>
-                  </Box>
-                )}
+                  )}
+                </div>
 
-              {errorCode === 'YTDLP_UPDATE_REQUIRED' && onUpdateEngine && (
-                <Button
-                  size="small"
-                  variant="outlined"
-                  color="error"
-                  startIcon={<RefreshIcon fontSize="small" />}
-                  onClick={onUpdateEngine}
-                  disabled={isUpdatingEngine}
-                  sx={{ mt: 1, textTransform: 'none', fontWeight: 600 }}
-                >
-                  {isUpdatingEngine ? t('engine.updating') : t('engine.updateButton')}
-                </Button>
-              )}
+                {errorCode && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Badge
+                        variant="outline"
+                        className="shrink-0 gap-1 border-destructive/60 text-[0.72rem] text-destructive"
+                      >
+                        <Info className="h-3 w-3" />
+                        {errorCode}
+                      </Badge>
+                    </TooltipTrigger>
+                    <TooltipContent>{`Code: ${errorCode}`}</TooltipContent>
+                  </Tooltip>
+                )}
+              </div>
             </Alert>
           )}
-        </Stack>
+        </div>
       </CardContent>
     </Card>
   );
@@ -779,38 +682,51 @@ const StatusChip: React.FC<{ status: DownloadStatus }> = ({ status }) => {
 
   switch (status) {
     case 'queued':
-      return <Chip size="small" icon={<HourglassEmptyIcon fontSize="small" />} label={t('queue.status.queued')} />;
+      return (
+        <Badge variant="secondary" className="gap-1">
+          <Hourglass className="h-3 w-3" />
+          {t('queue.status.queued')}
+        </Badge>
+      );
     case 'preparing':
-      return <Chip size="small" color="info" label={t('queue.status.preparing')} />;
+      return (
+        <Badge className="bg-sky-600 text-white hover:bg-sky-600">
+          {t('queue.status.preparing')}
+        </Badge>
+      );
     case 'probing':
-      return <Chip size="small" color="info" label={t('queue.status.probing')} />;
+      return (
+        <Badge className="bg-sky-600 text-white hover:bg-sky-600">
+          {t('queue.status.probing')}
+        </Badge>
+      );
     case 'downloading':
-      return <Chip size="small" color="primary" label={t('queue.status.downloading')} />;
+      return <Badge>{t('queue.status.downloading')}</Badge>;
     case 'converting':
-      return <Chip size="small" color="secondary" label={t('queue.status.converting')} />;
+      return <Badge variant="secondary">{t('queue.status.converting')}</Badge>;
     case 'finalizing':
-      return <Chip size="small" color="info" label={t('queue.status.finalizing')} />;
+      return (
+        <Badge className="bg-sky-600 text-white hover:bg-sky-600">
+          {t('queue.status.finalizing')}
+        </Badge>
+      );
     case 'completed':
       return (
-        <Chip
-          size="small"
-          color="success"
-          icon={<CheckCircleIcon fontSize="small" />}
-          label={t('queue.status.completed')}
-        />
+        <Badge className="gap-1 bg-emerald-600 text-white hover:bg-emerald-600">
+          <CheckCircle2 className="h-3 w-3" />
+          {t('queue.status.completed')}
+        </Badge>
       );
     case 'failed':
       return (
-        <Chip
-          size="small"
-          color="error"
-          icon={<ErrorIcon fontSize="small" />}
-          label={t('queue.status.failed')}
-        />
+        <Badge variant="destructive" className="gap-1">
+          <AlertCircle className="h-3 w-3" />
+          {t('queue.status.failed')}
+        </Badge>
       );
     case 'canceled':
-      return <Chip size="small" label={t('queue.status.canceled')} />;
+      return <Badge variant="secondary">{t('queue.status.canceled')}</Badge>;
     default:
-      return <Chip size="small" label={status} />;
+      return <Badge variant="secondary">{status}</Badge>;
   }
 };

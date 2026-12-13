@@ -19,6 +19,9 @@ export interface TranslationSchema {
     helpButtonAria: string;
     helpTooltip: string;
     updateTooltip: string;
+    minimizeWindowAria: string;
+    maximizeWindowAria: string;
+    closeWindowAria: string;
   };
   form: {
     urlPlaceholder: string;
@@ -50,6 +53,8 @@ export interface TranslationSchema {
     playlistUnavailableEntry: string;
     playlistConfirm: string;
     playlistNoSelection: string;
+    subtitlesEnable: string;
+    subtitlesLanguage: string;
   };
   queue: {
     title: string;
@@ -138,7 +143,6 @@ export interface TranslationSchema {
       label: string;
       ready: string;
       unavailable: string;
-      refreshAria: string;
     };
   };
   help: {
@@ -149,46 +153,6 @@ export interface TranslationSchema {
       appGuide: string;
       formatGuide: string;
       support: string;
-    };
-    appGuide: {
-      quickDownloadTitle: string;
-      quickDownloadStep1: string;
-      quickDownloadStep2: string;
-      quickDownloadStep3Prefix: string;
-      quickDownloadStep3Link: string;
-      customDownloadTitle: string;
-      customDownloadStep1: string;
-      customDownloadStep2: string;
-      customDownloadStep3: string;
-    };
-    formatGuide: {
-      videoQualitiesTitle: string;
-      audioVideoFormatsTitle: string;
-      recommendedBadge: string;
-      notRecommendedBadge: string;
-      quality144_360Title: string;
-      quality144_360Desc: string;
-      quality480Title: string;
-      quality480Desc: string;
-      quality720Title: string;
-      quality720Desc: string;
-      quality1080Title: string;
-      quality1080Desc: string;
-      quality1440Title: string;
-      quality1440Desc: string;
-      quality2160Title: string;
-      quality2160Desc: string;
-      qualityAbove4kTitle: string;
-      qualityAbove4kDesc: string;
-      mp4OrMovTitle: string;
-      mp4OrMovDesc1: string;
-      mp4OrMovDesc2: string;
-      mp4OrMovDesc3: string;
-      mp4OrMovDesc4: string;
-      mp3OrFlacTitle: string;
-      mp3OrFlacDesc1: string;
-      mp3OrFlacDesc2: string;
-      mp3OrFlacDesc3: string;
     };
     support: {
       reportIssueTitle: string;

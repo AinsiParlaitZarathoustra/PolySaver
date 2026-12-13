@@ -32,6 +32,29 @@ const WINDOWS_RESERVED_NAMES: &[&str] = &[
     "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
 ];
 
+/// Validates an optional subtitle language code so no arbitrary CLI flag or
+/// path traversal characters can ever reach yt-dlp.
+fn validate_subtitle_language(raw: Option<String>) -> Result<Option<String>, CoreError> {
+    let Some(code) = raw else {
+        return Ok(None);
+    };
+    let trimmed = code.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    if trimmed.len() > 32
+        || trimmed.starts_with('-')
+        || !trimmed
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err(CoreError::InvalidSettings(format!(
+            "Invalid subtitle language code: '{trimmed}'"
+        )));
+    }
+    Ok(Some(trimmed.to_string()))
+}
+
 /// Resolves the destination directory for a job, applying the same validation to
 /// every entry point (single download, batch download, retry).
 fn resolve_target_dir(
@@ -82,6 +105,7 @@ struct PipelineContext {
     publish_mutex: Arc<Mutex<()>>,
     cancel_token: CancellationToken,
     playlist: Option<PlaylistMembership>,
+    subtitle_language: Option<String>,
 }
 
 /// Immutable description of a job attempt, cloned into a fresh [`PipelineContext`]
@@ -102,6 +126,7 @@ struct AttemptSpec {
     publish_mutex: Arc<Mutex<()>>,
     cancel_token: CancellationToken,
     playlist: Option<PlaylistMembership>,
+    subtitle_language: Option<String>,
 }
 
 impl AttemptSpec {
@@ -121,6 +146,7 @@ impl AttemptSpec {
             publish_mutex: Arc::clone(&self.publish_mutex),
             cancel_token: self.cancel_token.clone(),
             playlist: self.playlist.clone(),
+            subtitle_language: self.subtitle_language.clone(),
         }
     }
 }
@@ -268,20 +294,34 @@ impl StartDownloadService {
         requested_preset: Option<DownloadPreset>,
         custom_output_dir: Option<PathBuf>,
     ) -> Result<DownloadJob, CoreError> {
+        self.start_download_with_subtitles(raw_url, requested_preset, custom_output_dir, None)
+            .await
+    }
+
+    /// Submits a single-video download request with an optional subtitle language code.
+    pub async fn start_download_with_subtitles(
+        &self,
+        raw_url: &str,
+        requested_preset: Option<DownloadPreset>,
+        custom_output_dir: Option<PathBuf>,
+        subtitle_language: Option<String>,
+    ) -> Result<DownloadJob, CoreError> {
         let url = MediaUrl::parse(raw_url)?;
         if self.is_engine_confirmed_playlist(&url).await {
             return Err(CoreError::InvalidState(
                 "Cette URL est une playlist: utilisez le téléchargement de playlist.".to_string(),
             ));
         }
+        let validated_subtitle = validate_subtitle_language(subtitle_language)?;
         let settings = self.settings_repo.load().await?;
         let target_dir = resolve_target_dir(&settings, custom_output_dir)?;
 
-        let mut job = DownloadJob::new(
-            url,
-            requested_preset.unwrap_or_else(|| settings.default_preset()),
-        );
+        let preset = requested_preset.unwrap_or_else(|| settings.default_preset());
+        let mut job = DownloadJob::new(url, preset);
         job.set_target_dir(target_dir.clone());
+        if preset.format().is_video() {
+            job.set_subtitle_language(validated_subtitle);
+        }
 
         Ok(self.enqueue_and_spawn(job, target_dir).await)
     }
@@ -347,7 +387,7 @@ impl StartDownloadService {
     /// "terminal jobs never mutate" invariant is preserved and no `Failed -> Queued`
     /// transition is added to the domain.
     pub async fn retry_download(&self, job_id: DownloadId) -> Result<DownloadJob, CoreError> {
-        let (url, preset, stored_target_dir, playlist) = {
+        let (url, preset, stored_target_dir, playlist, subtitle_language) = {
             let lock = self.active_jobs.lock().await;
             let job = lock.get(&job_id).ok_or(CoreError::JobNotFound(job_id))?;
             if job.status() != DownloadStatus::Failed {
@@ -361,6 +401,7 @@ impl StartDownloadService {
                 job.preset(),
                 job.target_dir().map(PathBuf::from),
                 job.playlist().cloned(),
+                job.subtitle_language().map(String::from),
             )
         };
 
@@ -387,6 +428,7 @@ impl StartDownloadService {
         if let Some(playlist) = playlist {
             job.set_playlist(playlist);
         }
+        job.set_subtitle_language(subtitle_language);
 
         Ok(self.enqueue_and_spawn(job, target_dir).await)
     }
@@ -427,6 +469,7 @@ impl StartDownloadService {
             publish_mutex: Arc::clone(&self.publish_mutex),
             cancel_token: cancel_token.clone(),
             playlist: job.playlist().cloned(),
+            subtitle_language: job.subtitle_language().map(String::from),
         };
 
         let limiter = self.limiter.clone();
@@ -910,6 +953,7 @@ impl StartDownloadService {
                     preset: ctx.preset,
                     temp_dir: job_temp_dir.clone(),
                     cancellation_token: Some(ctx.cancel_token.clone()),
+                    subtitle_language: ctx.subtitle_language.clone(),
                 },
                 progress_callback,
             )
@@ -1053,6 +1097,7 @@ impl StartDownloadService {
                         ConvertRequest::VideoMuxOrTranscode {
                             video_input: v_in,
                             audio_input,
+                            subtitle_input: downloaded_streams.subtitle_path,
                             output_path: temp_output_file.clone(),
                             format,
                             duration_seconds: downloaded_streams.duration_seconds,

@@ -172,22 +172,22 @@ fn node_asset_name() -> Result<&'static str, CoreError> {
 
 // Asset names are compile-time constants so no allocation or leak is needed at runtime.
 const fn node_asset_for_macos_arm64() -> &'static str {
-    "node-v24.21.0-darwin-arm64.tar.gz"
+    "node-v26.14.0-darwin-arm64.tar.gz"
 }
 const fn node_asset_for_macos_x64() -> &'static str {
-    "node-v24.21.0-darwin-x64.tar.gz"
+    "node-v26.14.0-darwin-x64.tar.gz"
 }
 const fn node_asset_for_linux_x64() -> &'static str {
-    "node-v24.21.0-linux-x64.tar.gz"
+    "node-v26.14.0-linux-x64.tar.gz"
 }
 const fn node_asset_for_linux_arm64() -> &'static str {
-    "node-v24.21.0-linux-arm64.tar.gz"
+    "node-v26.14.0-linux-arm64.tar.gz"
 }
 const fn node_asset_for_win_x64() -> &'static str {
-    "node-v24.21.0-win-x64.zip"
+    "node-v26.14.0-win-x64.zip"
 }
 const fn node_asset_for_win_arm64() -> &'static str {
-    "node-v24.21.0-win-arm64.zip"
+    "node-v26.14.0-win-arm64.zip"
 }
 
 /// Returns true when `path` is the runtime executable inside the archive layout.

@@ -56,6 +56,18 @@ pub struct PlaylistEntry {
     pub available: bool,
 }
 
+/// Available subtitle track discovered during URL analysis.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SubtitleTrack {
+    /// Language code as reported by the provider (e.g. "fr", "en", "en-US").
+    pub language_code: String,
+    /// Human-readable language label when provided (falls back to `language_code`).
+    pub name: String,
+    /// True when the track comes from automatic captions rather than author subtitles.
+    pub is_auto_generated: bool,
+}
+
 /// Canonical result of probing a media URL.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -67,6 +79,9 @@ pub struct ProbeResult {
     pub uploader: Option<String>,
     pub formats: Vec<FormatOption>,
     pub available_video_qualities: Vec<VideoQuality>,
+    /// Available subtitle tracks for a single video; always empty for playlists.
+    #[serde(default)]
+    pub available_subtitles: Vec<SubtitleTrack>,
     /// Whether this result describes a single item or a playlist.
     pub kind: MediaKind,
     /// Entries of a playlist; always empty for a single item.
@@ -96,10 +111,20 @@ impl ProbeResult {
             uploader,
             formats,
             available_video_qualities,
+            available_subtitles: Vec::new(),
             kind: MediaKind::Single,
             entries: Vec::new(),
             playlist_total: None,
         }
+    }
+
+    /// Attaches discovered subtitle tracks to a single-item probe result.
+    #[must_use]
+    pub fn with_subtitles(mut self, subtitles: Vec<SubtitleTrack>) -> Self {
+        if self.kind == MediaKind::Single {
+            self.available_subtitles = subtitles;
+        }
+        self
     }
 
     /// Creates a playlist probe result.
@@ -123,6 +148,7 @@ impl ProbeResult {
             uploader,
             formats: Vec::new(),
             available_video_qualities: Vec::new(),
+            available_subtitles: Vec::new(),
             kind: MediaKind::Playlist,
             entries,
             playlist_total,

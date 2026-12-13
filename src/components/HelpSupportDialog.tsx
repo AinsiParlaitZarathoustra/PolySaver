@@ -3,31 +3,33 @@
 
 import React, { useState, useCallback } from 'react';
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  Tabs,
-  Tab,
-  Box,
-  Typography,
-  IconButton,
-  Divider,
-  Chip,
-  Paper,
-  Button,
-  Link,
-  LinearProgress,
-  Alert,
-} from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
-import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
-import LightbulbOutlinedIcon from '@mui/icons-material/LightbulbOutlined';
-import MailOutlineIcon from '@mui/icons-material/MailOutline';
-import ArrowOutwardIcon from '@mui/icons-material/ArrowOutward';
-import SystemUpdateAltIcon from '@mui/icons-material/SystemUpdateAlt';
-import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
+  AlertCircle,
+  AlertTriangle,
+  ArrowUpRight,
+  CheckCircle2,
+  Download,
+  Lightbulb,
+  Mail,
+  X,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Progress } from '@/components/ui/progress';
+import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { MarkdownContent } from './MarkdownContent';
+import appGuideFr from '../content/help/app-guide.fr.md?raw';
+import appGuideEn from '../content/help/app-guide.en.md?raw';
+import formatGuideFr from '../content/help/format-guide.fr.md?raw';
+import formatGuideEn from '../content/help/format-guide.en.md?raw';
 import type { IpcClient } from '../ipc/client';
 import type { UpdateInfo } from '../ipc/contracts';
 
@@ -50,8 +52,9 @@ export const HelpSupportDialog: React.FC<HelpSupportDialogProps> = ({
   onOpenPreferences,
   onError,
 }) => {
-  const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState<number>(0);
+  const { t, i18n } = useTranslation();
+  const isEnglish = i18n.language === 'en';
+  const [activeTab, setActiveTab] = useState<string>('appGuide');
 
   // Updater state
   const [updaterStatus, setUpdaterStatus] = useState<
@@ -60,10 +63,6 @@ export const HelpSupportDialog: React.FC<HelpSupportDialogProps> = ({
   const [availableUpdate, setAvailableUpdate] = useState<UpdateInfo | null>(null);
   const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
   const [updaterError, setUpdaterError] = useState<string | null>(null);
-
-  const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
-    setActiveTab(newValue);
-  };
 
   const handleOpenSupport = useCallback(async () => {
     try {
@@ -135,518 +134,268 @@ export const HelpSupportDialog: React.FC<HelpSupportDialogProps> = ({
   return (
     <Dialog
       open={open}
-      onClose={onClose}
-      maxWidth="md"
-      fullWidth
-      aria-labelledby="help-support-dialog-title"
-      PaperProps={{
-        sx: {
-          borderRadius: 3,
-          maxHeight: '85vh',
-          display: 'flex',
-          flexDirection: 'column',
-        },
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
       }}
     >
-      <DialogTitle
-        id="help-support-dialog-title"
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          pb: 1,
-          px: 3,
-          pt: 2.5,
-        }}
+      <DialogContent
+        showCloseButton={false}
+        className="flex max-h-[85vh] w-full flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-2xl"
       >
-        <Box>
-          <Typography variant="h6" component="h2" sx={{ fontWeight: 700 }}>
-            {t('help.title')}
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            {t('help.subtitle')}
-          </Typography>
-        </Box>
-        <IconButton
-          onClick={onClose}
-          aria-label={t('help.closeAria')}
-          size="small"
-          sx={{ color: 'text.secondary' }}
-        >
-          <CloseIcon />
-        </IconButton>
-      </DialogTitle>
+        <DialogHeader className="flex flex-row items-start justify-between space-y-0 px-6 pt-5 pb-3">
+          <div>
+            <DialogTitle className="text-lg font-bold">{t('help.title')}</DialogTitle>
+            <DialogDescription className="mt-0.5 text-sm text-muted-foreground">
+              {t('help.subtitle')}
+            </DialogDescription>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            aria-label={t('help.closeAria')}
+            className="h-8 w-8 text-muted-foreground"
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </DialogHeader>
 
-      <Box sx={{ borderBottom: 1, borderColor: 'divider', px: 3 }}>
         <Tabs
           value={activeTab}
-          onChange={handleTabChange}
-          aria-label={t('help.title')}
-          textColor="primary"
-          indicatorColor="primary"
+          onValueChange={setActiveTab}
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <Tab label={t('help.tabs.appGuide')} id="help-tab-0" aria-controls="help-tabpanel-0" />
-          <Tab label={t('help.tabs.formatGuide')} id="help-tab-1" aria-controls="help-tabpanel-1" />
-          <Tab label={t('help.tabs.support')} id="help-tab-2" aria-controls="help-tabpanel-2" />
-        </Tabs>
-      </Box>
+          <div className="border-b border-border px-6 pb-2">
+            <TabsList aria-label={t('help.title')}>
+              <TabsTrigger
+                value="appGuide"
+                onClick={() => setActiveTab('appGuide')}
+              >
+                {t('help.tabs.appGuide')}
+              </TabsTrigger>
+              <TabsTrigger
+                value="formatGuide"
+                onClick={() => setActiveTab('formatGuide')}
+              >
+                {t('help.tabs.formatGuide')}
+              </TabsTrigger>
+              <TabsTrigger
+                value="support"
+                onClick={() => setActiveTab('support')}
+              >
+                {t('help.tabs.support')}
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
-      <DialogContent sx={{ px: 3, py: 2.5, overflowY: 'auto' }}>
-        {/* Tab 0: App Guide */}
-        {activeTab === 0 && (
-          <Box role="tabpanel" id="help-tabpanel-0" aria-labelledby="help-tab-0" sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            {/* Quick download */}
-            <Box>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>
-                {t('help.appGuide.quickDownloadTitle')}
-              </Typography>
-              <Typography variant="body2" color="text.primary" sx={{ mb: 0.5 }}>
-                {t('help.appGuide.quickDownloadStep1')}
-              </Typography>
-              <Typography variant="body2" color="text.primary" sx={{ mb: 0.5 }}>
-                {t('help.appGuide.quickDownloadStep2')}
-              </Typography>
-              <Typography variant="body2" color="text.primary" sx={{ mb: 1.5 }}>
-                {t('help.appGuide.quickDownloadStep3Prefix')}
-                <Link
-                  component="button"
-                  type="button"
-                  onClick={onOpenPreferences}
-                  underline="hover"
-                  aria-label={t('header.preferencesButtonAria')}
-                  sx={{
-                    color: 'primary.main',
-                    cursor: 'pointer',
-                    font: 'inherit',
-                    verticalAlign: 'baseline',
-                    p: 0,
+          <div className="flex-1 overflow-y-auto px-6 py-5">
+            {/* Tab 0: App Guide (Markdown) */}
+            <TabsContent value="appGuide" className="mt-0">
+              <MarkdownContent
+                content={isEnglish ? appGuideEn : appGuideFr}
+                actions={{
+                  'polysaver://preferences': {
+                    onClick: onOpenPreferences,
+                    ariaLabel: t('header.preferencesButtonAria'),
+                  },
+                }}
+              />
+            </TabsContent>
+
+            {/* Tab 1: Format Guide (Markdown) */}
+            <TabsContent value="formatGuide" className="mt-0">
+              <MarkdownContent content={isEnglish ? formatGuideEn : formatGuideFr} />
+            </TabsContent>
+
+            {/* Tab 2: Support & Updates */}
+            <TabsContent value="support" className="mt-0 flex flex-col gap-6">
+              {/* Support Actions */}
+              <div className="flex flex-col gap-3">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={handleOpenSupport}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      void handleOpenSupport();
+                    }
                   }}
+                  aria-label={t('help.support.reportIssueTitle')}
+                  className="flex cursor-pointer items-center justify-between rounded-xl border border-border p-4 transition-colors hover:bg-muted/60"
                 >
-                  {t('help.appGuide.quickDownloadStep3Link')}
-                </Link>
-              </Typography>
-            </Box>
+                  <div className="flex items-center gap-3.5">
+                    <AlertTriangle className="h-5 w-5 shrink-0 text-muted-foreground" />
+                    <div>
+                      <div className="text-sm font-bold text-foreground">
+                        {t('help.support.reportIssueTitle')}
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        {t('help.support.reportIssueDesc')}
+                      </div>
+                    </div>
+                  </div>
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </div>
 
-            <Divider />
-
-            {/* Custom download */}
-            <Box>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>
-                {t('help.appGuide.customDownloadTitle')}
-              </Typography>
-              <Typography variant="body2" color="text.primary" sx={{ mb: 0.5 }}>
-                {t('help.appGuide.customDownloadStep1')}
-              </Typography>
-              <Typography variant="body2" color="text.primary" sx={{ mb: 0.5 }}>
-                {t('help.appGuide.customDownloadStep2')}
-              </Typography>
-              <Typography variant="body2" color="text.primary" sx={{ mb: 1.5 }}>
-                {t('help.appGuide.customDownloadStep3')}
-              </Typography>
-            </Box>
-          </Box>
-        )}
-
-        {/* Tab 1: Format Guide */}
-        {activeTab === 1 && (
-          <Box role="tabpanel" id="help-tabpanel-1" aria-labelledby="help-tab-1" sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            {/* Video qualities */}
-            <Box>
-              <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
-                {t('help.formatGuide.videoQualitiesTitle')}
-              </Typography>
-
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                {/* 144p - 360p */}
-                <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    {t('help.formatGuide.quality144_360Title')}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {t('help.formatGuide.quality144_360Desc')}
-                  </Typography>
-                </Box>
-
-                {/* 480p */}
-                <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    {t('help.formatGuide.quality480Title')}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {t('help.formatGuide.quality480Desc')}
-                  </Typography>
-                </Box>
-
-                {/* 720p */}
-                <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    {t('help.formatGuide.quality720Title')}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {t('help.formatGuide.quality720Desc')}
-                  </Typography>
-                </Box>
-
-                {/* 1080p */}
-                <Box>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.25 }}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                      {t('help.formatGuide.quality1080Title')}
-                    </Typography>
-                    <Chip
-                      label={t('help.formatGuide.recommendedBadge')}
-                      size="small"
-                      color="primary"
-                      variant="outlined"
-                      sx={{ height: 20, fontSize: '0.7rem', fontWeight: 600 }}
-                    />
-                  </Box>
-                  <Typography variant="body2" color="text.secondary">
-                    {t('help.formatGuide.quality1080Desc')}
-                  </Typography>
-                </Box>
-
-                {/* 1440p */}
-                <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    {t('help.formatGuide.quality1440Title')}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {t('help.formatGuide.quality1440Desc')}
-                  </Typography>
-                </Box>
-
-                {/* 2160p */}
-                <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    {t('help.formatGuide.quality2160Title')}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {t('help.formatGuide.quality2160Desc')}
-                  </Typography>
-                </Box>
-
-                {/* Above 4k */}
-                <Box>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.25 }}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                      {t('help.formatGuide.qualityAbove4kTitle')}
-                    </Typography>
-                    <Chip
-                      label={t('help.formatGuide.notRecommendedBadge')}
-                      size="small"
-                      color="default"
-                      variant="outlined"
-                      sx={{ height: 20, fontSize: '0.7rem', fontWeight: 600 }}
-                    />
-                  </Box>
-                  <Typography variant="body2" color="text.secondary">
-                    {t('help.formatGuide.qualityAbove4kDesc')}
-                  </Typography>
-                </Box>
-              </Box>
-            </Box>
-
-            <Divider />
-
-            {/* Audio & Video Formats */}
-            <Box>
-              <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
-                {t('help.formatGuide.audioVideoFormatsTitle')}
-              </Typography>
-
-              {/* MP4 or MOV */}
-              <Box sx={{ mb: 2.5 }}>
-                <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 0.5 }}>
-                  {t('help.formatGuide.mp4OrMovTitle')}
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-                  {t('help.formatGuide.mp4OrMovDesc1')}
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-                  {t('help.formatGuide.mp4OrMovDesc2')}
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-                  {t('help.formatGuide.mp4OrMovDesc3')}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {t('help.formatGuide.mp4OrMovDesc4')}
-                </Typography>
-              </Box>
-
-              {/* MP3 or FLAC */}
-              <Box>
-                <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 0.5 }}>
-                  {t('help.formatGuide.mp3OrFlacTitle')}
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-                  {t('help.formatGuide.mp3OrFlacDesc1')}
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-                  {t('help.formatGuide.mp3OrFlacDesc2')}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {t('help.formatGuide.mp3OrFlacDesc3')}
-                </Typography>
-              </Box>
-            </Box>
-          </Box>
-        )}
-
-        {/* Tab 2: Support & Updates */}
-        {activeTab === 2 && (
-          <Box role="tabpanel" id="help-tabpanel-2" aria-labelledby="help-tab-2" sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            {/* Support Actions */}
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-              {/* Report Issue */}
-              <Paper
-                variant="outlined"
-                onClick={handleOpenSupport}
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    void handleOpenSupport();
-                  }
-                }}
-                aria-label={t('help.support.reportIssueTitle')}
-                sx={{
-                  p: 2,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  cursor: 'pointer',
-                  borderRadius: 2,
-                  transition: 'background-color 0.2s',
-                  '&:hover': {
-                    bgcolor: (theme) =>
-                      theme.palette.mode === 'dark'
-                        ? 'rgba(255,255,255,0.05)'
-                        : 'rgba(0,0,0,0.03)',
-                  },
-                }}
-              >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                  <ReportProblemOutlinedIcon color="action" />
-                  <Box>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                      {t('help.support.reportIssueTitle')}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {t('help.support.reportIssueDesc')}
-                    </Typography>
-                  </Box>
-                </Box>
-                <ArrowOutwardIcon fontSize="small" color="action" />
-              </Paper>
-
-              {/* Make Suggestion */}
-              <Paper
-                variant="outlined"
-                onClick={handleOpenSupport}
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    void handleOpenSupport();
-                  }
-                }}
-                aria-label={t('help.support.makeSuggestionTitle')}
-                sx={{
-                  p: 2,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  cursor: 'pointer',
-                  borderRadius: 2,
-                  transition: 'background-color 0.2s',
-                  '&:hover': {
-                    bgcolor: (theme) =>
-                      theme.palette.mode === 'dark'
-                        ? 'rgba(255,255,255,0.05)'
-                        : 'rgba(0,0,0,0.03)',
-                  },
-                }}
-              >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                  <LightbulbOutlinedIcon color="action" />
-                  <Box>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                      {t('help.support.makeSuggestionTitle')}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {t('help.support.makeSuggestionDesc')}
-                    </Typography>
-                  </Box>
-                </Box>
-                <ArrowOutwardIcon fontSize="small" color="action" />
-              </Paper>
-
-              {/* Contact Developer */}
-              <Paper
-                variant="outlined"
-                onClick={handleContactEmail}
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    void handleContactEmail();
-                  }
-                }}
-                aria-label={t('help.support.contactMeTitle')}
-                sx={{
-                  p: 2,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  cursor: 'pointer',
-                  borderRadius: 2,
-                  transition: 'background-color 0.2s',
-                  '&:hover': {
-                    bgcolor: (theme) =>
-                      theme.palette.mode === 'dark'
-                        ? 'rgba(255,255,255,0.05)'
-                        : 'rgba(0,0,0,0.03)',
-                  },
-                }}
-              >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                  <MailOutlineIcon color="action" />
-                  <Box>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                      {t('help.support.contactMeTitle')}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {t('help.support.contactMeDesc')}
-                    </Typography>
-                  </Box>
-                </Box>
-                <ArrowOutwardIcon fontSize="small" color="action" />
-              </Paper>
-            </Box>
-
-            <Divider />
-
-            {/* Software Updates */}
-            <Box>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>
-                {t('help.updater.title')}
-              </Typography>
-
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: 2 }}>
-                <Button
-                  variant="outlined"
-                  startIcon={<SystemUpdateAltIcon />}
-                  onClick={handleCheckForUpdates}
-                  disabled={updaterStatus === 'checking' || updaterStatus === 'downloading'}
-                >
-                  {updaterStatus === 'checking'
-                    ? t('help.updater.checking')
-                    : t('help.updater.checkForUpdates')}
-                </Button>
-
-                {updaterStatus === 'upToDate' && (
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'success.main' }}>
-                    <CheckCircleOutlineIcon fontSize="small" />
-                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                      {t('help.updater.upToDate')}
-                    </Typography>
-                  </Box>
-                )}
-
-                {updaterStatus === 'error' && (
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'error.main' }}>
-                    <ErrorOutlineIcon fontSize="small" />
-                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                      {updaterError ?? t('help.updater.error')}
-                    </Typography>
-                  </Box>
-                )}
-              </Box>
-
-              {/* Update Available Card */}
-              {updaterStatus === 'available' && availableUpdate && (
-                <Paper
-                  variant="outlined"
-                  sx={{
-                    p: 2,
-                    borderRadius: 2,
-                    borderColor: 'primary.main',
-                    bgcolor: (theme) =>
-                      theme.palette.mode === 'dark'
-                        ? 'rgba(25, 118, 210, 0.08)'
-                        : 'rgba(25, 118, 210, 0.04)',
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={handleOpenSupport}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      void handleOpenSupport();
+                    }
                   }}
+                  aria-label={t('help.support.makeSuggestionTitle')}
+                  className="flex cursor-pointer items-center justify-between rounded-xl border border-border p-4 transition-colors hover:bg-muted/60"
                 >
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
-                    {t('help.updater.updateAvailable', { version: availableUpdate.version })}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                    {t('help.updater.updateAvailablePrompt')}
-                  </Typography>
+                  <div className="flex items-center gap-3.5">
+                    <Lightbulb className="h-5 w-5 shrink-0 text-muted-foreground" />
+                    <div>
+                      <div className="text-sm font-bold text-foreground">
+                        {t('help.support.makeSuggestionTitle')}
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        {t('help.support.makeSuggestionDesc')}
+                      </div>
+                    </div>
+                  </div>
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </div>
 
-                  {hasActiveDownloads && (
-                    <Alert severity="warning" sx={{ mb: 1.5 }}>
-                      {t('help.updater.activeDownloadsWarning')}
-                    </Alert>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={handleContactEmail}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      void handleContactEmail();
+                    }
+                  }}
+                  aria-label={t('help.support.contactMeTitle')}
+                  className="flex cursor-pointer items-center justify-between rounded-xl border border-border p-4 transition-colors hover:bg-muted/60"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <Mail className="h-5 w-5 shrink-0 text-muted-foreground" />
+                    <div>
+                      <div className="text-sm font-bold text-foreground">
+                        {t('help.support.contactMeTitle')}
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        {t('help.support.contactMeDesc')}
+                      </div>
+                    </div>
+                  </div>
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </div>
+              </div>
+
+              <Separator />
+
+              {/* Software Updates */}
+              <div>
+                <h3 className="mb-2.5 text-base font-bold text-foreground">
+                  {t('help.updater.title')}
+                </h3>
+
+                <div className="mb-4 flex flex-wrap items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleCheckForUpdates}
+                    disabled={updaterStatus === 'checking' || updaterStatus === 'downloading'}
+                  >
+                    <Download className="h-4 w-4" />
+                    {updaterStatus === 'checking'
+                      ? t('help.updater.checking')
+                      : t('help.updater.checkForUpdates')}
+                  </Button>
+
+                  {updaterStatus === 'upToDate' && (
+                    <div className="flex items-center gap-1.5 text-sm font-medium text-emerald-600 dark:text-emerald-400">
+                      <CheckCircle2 className="h-4 w-4" />
+                      <span>{t('help.updater.upToDate')}</span>
+                    </div>
                   )}
 
-                  <Box sx={{ display: 'flex', gap: 1 }}>
+                  {updaterStatus === 'error' && (
+                    <div className="flex items-center gap-1.5 text-sm font-medium text-destructive">
+                      <AlertCircle className="h-4 w-4" />
+                      <span>{updaterError ?? t('help.updater.error')}</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Update Available Card */}
+                {updaterStatus === 'available' && availableUpdate && (
+                  <div className="rounded-xl border border-primary/50 bg-primary/5 p-4">
+                    <div className="mb-1 text-sm font-bold text-foreground">
+                      {t('help.updater.updateAvailable', { version: availableUpdate.version })}
+                    </div>
+                    <p className="mb-3 text-sm text-muted-foreground">
+                      {t('help.updater.updateAvailablePrompt')}
+                    </p>
+
+                    {hasActiveDownloads && (
+                      <Alert className="mb-3 border-amber-500/50 bg-amber-500/10 text-amber-800 dark:text-amber-200">
+                        <AlertDescription>
+                          {t('help.updater.activeDownloadsWarning')}
+                        </AlertDescription>
+                      </Alert>
+                    )}
+
                     <Button
-                      variant="contained"
+                      type="button"
                       onClick={handleInstallUpdate}
                       disabled={hasActiveDownloads}
                     >
                       {t('help.updater.updateNow')}
                     </Button>
-                  </Box>
-                </Paper>
-              )}
+                  </div>
+                )}
 
-              {/* Downloading Progress */}
-              {updaterStatus === 'downloading' && (
-                <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
-                  <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>
-                    {t('help.updater.downloadingUpdate')}
-                  </Typography>
-                  <LinearProgress
-                    variant={downloadProgress !== null ? 'determinate' : 'indeterminate'}
-                    value={downloadProgress ?? 0}
-                    sx={{ borderRadius: 1, height: 8 }}
-                  />
-                  {downloadProgress !== null && (
-                    <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
-                      {downloadProgress}%
-                    </Typography>
-                  )}
-                </Paper>
-              )}
+                {/* Downloading Progress */}
+                {updaterStatus === 'downloading' && (
+                  <div className="rounded-xl border border-border p-4">
+                    <p className="mb-2 text-sm font-semibold text-foreground">
+                      {t('help.updater.downloadingUpdate')}
+                    </p>
+                    <Progress
+                      value={downloadProgress ?? 0}
+                      indeterminate={downloadProgress === null}
+                      className="h-2"
+                    />
+                    {downloadProgress !== null && (
+                      <p className="mt-1.5 text-xs text-muted-foreground">
+                        {downloadProgress}%
+                      </p>
+                    )}
+                  </div>
+                )}
 
-              {/* Ready to restart */}
-              {updaterStatus === 'ready' && (
-                <Paper
-                  variant="outlined"
-                  sx={{
-                    p: 2,
-                    borderRadius: 2,
-                    borderColor: 'success.main',
-                    bgcolor: (theme) =>
-                      theme.palette.mode === 'dark'
-                        ? 'rgba(46, 125, 50, 0.08)'
-                        : 'rgba(46, 125, 50, 0.04)',
-                  }}
-                >
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
-                    {t('help.updater.updateInstalled')}
-                  </Typography>
-                  <Button variant="contained" color="success" onClick={handleRestart} sx={{ mt: 1 }}>
-                    {t('help.updater.restartNow')}
-                  </Button>
-                </Paper>
-              )}
-            </Box>
-          </Box>
-        )}
+                {/* Ready to restart */}
+                {updaterStatus === 'ready' && (
+                  <div className="rounded-xl border border-emerald-500/50 bg-emerald-500/5 p-4">
+                    <div className="mb-2 text-sm font-bold text-foreground">
+                      {t('help.updater.updateInstalled')}
+                    </div>
+                    <Button
+                      type="button"
+                      onClick={handleRestart}
+                      className="bg-emerald-600 text-white hover:bg-emerald-700"
+                    >
+                      {t('help.updater.restartNow')}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </TabsContent>
+          </div>
+        </Tabs>
       </DialogContent>
     </Dialog>
   );

@@ -4,10 +4,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ThemeProvider } from '@mui/material';
 import '../../src/i18n';
 import { setAppLanguage } from '../../src/i18n';
-import { createAppTheme } from '../../src/app/theme';
 import { DownloadQueue, groupQueueItems } from '../../src/components/DownloadQueue';
 import type { DownloadJobDto, DownloadStatus } from '../../src/ipc/contracts';
 
@@ -32,11 +30,7 @@ function job(
 }
 
 function renderQueue(jobs: DownloadJobDto[], handlers = {}) {
-  return render(
-    <ThemeProvider theme={createAppTheme('light')}>
-      <DownloadQueue jobs={jobs} {...handlers} />
-    </ThemeProvider>,
-  );
+  return render(<DownloadQueue jobs={jobs} {...handlers} />);
 }
 
 describe('Playlist group in the download queue', () => {
@@ -74,24 +68,28 @@ describe('Playlist group in the download queue', () => {
     expect(screen.getByText('1/3 téléchargées')).toBeInTheDocument();
     // Collapsed by default: only the overall bar, no video row.
     expect(screen.queryByText('Vidéo p2')).not.toBeInTheDocument();
-    expect(screen.getByTestId('KeyboardArrowRightIcon')).toBeInTheDocument();
+    const expandBtn = screen.getByRole('button', { name: /afficher les vidéos de la playlist/i });
+    expect(expandBtn).toHaveAttribute('aria-expanded', 'false');
     // (1 finished video at 100 % + 40 % + 0 %) / 3 videos
     expect(screen.getByRole('progressbar', { name: '1/3 téléchargées' })).toHaveAttribute(
       'aria-valuenow',
       '47',
     );
 
-    await user.click(screen.getByRole('button', { name: /afficher les vidéos de la playlist/i }));
+    await user.click(expandBtn);
 
-    expect(screen.getByTestId('KeyboardArrowDownIcon')).toBeInTheDocument();
+    const collapseBtn = screen.getByRole('button', { name: /masquer les vidéos de la playlist/i });
+    expect(collapseBtn).toHaveAttribute('aria-expanded', 'true');
     for (const title of ['Vidéo p1', 'Vidéo p2', 'Vidéo p3']) {
       expect(screen.getByText(title)).toBeInTheDocument();
     }
     // The downloading video shows its own bar next to the overall one.
     expect(screen.getAllByRole('progressbar').length).toBeGreaterThan(1);
 
-    await user.click(screen.getByRole('button', { name: /masquer les vidéos de la playlist/i }));
-    expect(screen.getByTestId('KeyboardArrowRightIcon')).toBeInTheDocument();
+    await user.click(collapseBtn);
+    expect(
+      screen.getByRole('button', { name: /afficher les vidéos de la playlist/i }),
+    ).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('retries only the failed videos and cancels only the running ones', async () => {

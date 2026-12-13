@@ -18,7 +18,7 @@ pub use history::{DownloadHistoryEntry, HistoryEntryId};
 pub use media_url::{MediaUrl, MediaUrlKind};
 pub use probe::{
     FormatOption, MAX_PLAYLIST_DOWNLOADS, MediaKind, PLAYLIST_ENTRIES_LIMIT, PlaylistEntry,
-    ProbeResult,
+    ProbeResult, SubtitleTrack,
 };
 pub use settings::{
     AppSettings, AppSettingsDto, CookiesBrowser, EngineChannel, SETTINGS_SCHEMA_VERSION,

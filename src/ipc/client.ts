@@ -94,6 +94,7 @@ export interface IpcClient {
     url: string,
     preset?: DownloadPresetDto,
     outputDirectory?: string,
+    subtitleLanguage?: string,
   ): Promise<DownloadJobDto>;
   /**
    * Starts one job per selected playlist entry.
@@ -200,10 +201,11 @@ export class TauriIpcClient implements IpcClient {
     url: string,
     preset?: DownloadPresetDto,
     outputDirectory?: string,
+    subtitleLanguage?: string,
   ): Promise<DownloadJobDto> {
     try {
       return await invoke<DownloadJobDto>('start_download', {
-        request: { url, preset, outputDirectory },
+        request: { url, preset, outputDirectory, subtitleLanguage },
       });
     } catch (err) {
       throw normalizeIpcError(err);

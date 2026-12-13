@@ -17,8 +17,8 @@ pub mod services;
 
 pub use domain::{
     AppSettings, AppSettingsDto, DownloadId, DownloadJob, DownloadPreset, DownloadPresetDto,
-    DownloadStatus, FormatOption, MediaUrl, Mp3Quality, OutputFormat, ProbeResult, ThemeMode,
-    VideoQuality,
+    DownloadStatus, FormatOption, MediaUrl, Mp3Quality, OutputFormat, ProbeResult, SubtitleTrack,
+    ThemeMode, VideoQuality,
 };
 pub use error::CoreError;
 pub use ports::{

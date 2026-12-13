@@ -41,7 +41,12 @@ pub async fn start_download(
 
     let job = state
         .start_download_service
-        .start_download(&request.url, preset, custom_output_dir)
+        .start_download_with_subtitles(
+            &request.url,
+            preset,
+            custom_output_dir,
+            request.subtitle_language,
+        )
         .await
         .map_err(IpcError::from)?;
 

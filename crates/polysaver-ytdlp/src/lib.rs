@@ -16,7 +16,7 @@ use async_trait::async_trait;
 use polysaver_binres::BinaryResolver;
 use polysaver_core::domain::{
     CookiesBrowser, DownloadPreset, FormatOption, MediaUrl, OutputFormat, PLAYLIST_ENTRIES_LIMIT,
-    PlaylistEntry, ProbeResult,
+    PlaylistEntry, ProbeResult, SubtitleTrack,
 };
 use polysaver_core::error::{CoreError, DownloadErrorCode, DownloadErrorDetails};
 use polysaver_core::ports::MediaProvider;
@@ -492,6 +492,8 @@ impl MediaProvider for YtDlpDownloader {
             }
         }
 
+        let available_subtitles = extract_available_subtitles(&parsed);
+
         Ok(ProbeResult::new(
             url.clone(),
             title,
@@ -499,7 +501,8 @@ impl MediaProvider for YtDlpDownloader {
             thumbnail_url,
             uploader,
             formats,
-        ))
+        )
+        .with_subtitles(available_subtitles))
     }
 }
 
@@ -566,6 +569,8 @@ impl MediaDownloader for YtDlpDownloader {
         // Own subdirectory, so a thumbnail is never mistaken for a media output.
         let thumb_dir = request.temp_dir.join(THUMBNAIL_SUBDIR);
         let thumb_template = thumb_dir.join("source.%(ext)s");
+        let sub_dir = request.temp_dir.join(SUBTITLE_SUBDIR);
+        let sub_template = sub_dir.join("sub.%(ext)s");
         let mut download_args = vec!["-f".to_string(), format_selector];
         if let Some(resolution) = target_resolution {
             // Closest quality instead of a hard failure: the highest resolution
@@ -595,6 +600,21 @@ impl MediaDownloader for YtDlpDownloader {
             "--output".to_string(),
             format!("thumbnail:{}", thumb_template.to_string_lossy()),
         ]);
+
+        if let Some(ref sub_lang) = request.subtitle_language
+            && matches!(request.preset, DownloadPreset::Video { .. })
+        {
+            download_args.extend([
+                "--write-subs".to_string(),
+                "--write-auto-subs".to_string(),
+                "--sub-langs".to_string(),
+                sub_lang.clone(),
+                "--sub-format".to_string(),
+                "srt/vtt/best".to_string(),
+                "--output".to_string(),
+                format!("subtitle:{}", sub_template.to_string_lossy()),
+            ]);
+        }
 
         push_cookies_from_browser_arg(&mut download_args, self.cookies_from_browser().await);
         push_js_runtime_arg(&mut download_args, self.js_runtime().await.as_ref());
@@ -656,6 +676,13 @@ impl MediaDownloader for YtDlpDownloader {
         };
 
         let thumbnail_path = make_preview_thumbnail(ffmpeg_bin.as_deref(), &thumb_dir).await;
+        let subtitle_path = if request.subtitle_language.is_some()
+            && matches!(request.preset, DownloadPreset::Video { .. })
+        {
+            find_downloaded_subtitle(&sub_dir).await
+        } else {
+            None
+        };
         // Smallest dimension, so a vertical 1080x1920 video reads as 1080p.
         let video_resolution = match request.preset {
             DownloadPreset::Video { .. } => {
@@ -681,6 +708,7 @@ impl MediaDownloader for YtDlpDownloader {
             cookies_diagnostic: run_result.cookies_diagnostic,
             video_resolution,
             thumbnail_path,
+            subtitle_path,
         })
     }
 }
@@ -706,6 +734,119 @@ fn video_format_selection(preset: DownloadPreset) -> (String, Option<u32>) {
 
 /// Subdirectory of the job temp dir receiving the thumbnail written by yt-dlp.
 const THUMBNAIL_SUBDIR: &str = "thumbnail";
+
+/// Subdirectory of the job temp dir receiving downloaded subtitle files.
+const SUBTITLE_SUBDIR: &str = "subtitles";
+
+/// Extracts available subtitle tracks from a single-video `--dump-single-json` document.
+///
+/// Prefers author-provided `subtitles` (ignoring `live_chat`), and falls back to
+/// relevant `automatic_captions` (the video's original language, plus `fr`/`en`
+/// when not already covered) so the dropdown stays concise instead of listing
+/// 150+ auto-translated languages.
+fn extract_available_subtitles(parsed: &serde_json::Value) -> Vec<SubtitleTrack> {
+    let mut tracks: Vec<SubtitleTrack> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+
+    if let Some(subs) = parsed["subtitles"].as_object() {
+        for (lang, entries) in subs {
+            if lang == "live_chat" {
+                continue;
+            }
+            let Some(arr) = entries.as_array() else {
+                continue;
+            };
+            if arr.is_empty() {
+                continue;
+            }
+            let name = arr
+                .iter()
+                .find_map(|item| item["name"].as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or(lang.as_str())
+                .to_string();
+            if seen.insert(lang.clone()) {
+                tracks.push(SubtitleTrack {
+                    language_code: lang.clone(),
+                    name,
+                    is_auto_generated: false,
+                });
+            }
+        }
+    }
+
+    if let Some(auto_subs) = parsed["automatic_captions"].as_object() {
+        let video_lang = parsed["language"].as_str().map(str::to_lowercase);
+        for (lang, entries) in auto_subs {
+            if lang == "live_chat" || seen.contains(lang) {
+                continue;
+            }
+            let lower = lang.to_lowercase();
+            let is_original = lower.ends_with("-orig")
+                || video_lang
+                    .as_deref()
+                    .is_some_and(|vl| lower == vl || lower.starts_with(&format!("{vl}-")));
+            let is_common_fallback = tracks.is_empty() && matches!(lower.as_str(), "fr" | "en");
+            if !is_original && !is_common_fallback {
+                continue;
+            }
+            let Some(arr) = entries.as_array() else {
+                continue;
+            };
+            if arr.is_empty() {
+                continue;
+            }
+            let name = arr
+                .iter()
+                .find_map(|item| item["name"].as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or(lang.as_str())
+                .to_string();
+            if seen.insert(lang.clone()) {
+                tracks.push(SubtitleTrack {
+                    language_code: lang.clone(),
+                    name,
+                    is_auto_generated: true,
+                });
+            }
+        }
+    }
+
+    tracks.sort_by(|a, b| {
+        a.is_auto_generated
+            .cmp(&b.is_auto_generated)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+            .then_with(|| a.language_code.cmp(&b.language_code))
+    });
+    tracks
+}
+
+/// Finds the first subtitle file written by yt-dlp into `sub_dir`.
+async fn find_downloaded_subtitle(sub_dir: &Path) -> Option<PathBuf> {
+    let mut read_dir = tokio::fs::read_dir(sub_dir).await.ok()?;
+    let mut best: Option<PathBuf> = None;
+    while let Ok(Some(entry)) = read_dir.next_entry().await {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let ext = path
+            .extension()
+            .and_then(|s| s.to_str())
+            .map(str::to_ascii_lowercase);
+        if matches!(ext.as_deref(), Some("srt" | "vtt" | "ass" | "ssa")) {
+            if ext.as_deref() == Some("srt") {
+                return Some(path);
+            }
+            if best.is_none() {
+                best = Some(path);
+            }
+        }
+    }
+    best
+}
 
 /// Upper bound for the thumbnail conversion; it normally takes milliseconds.
 const THUMBNAIL_CONVERSION_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
@@ -787,6 +928,27 @@ mod tests {
             progress.speed_bytes_per_second,
             Some((5.5 * 1024.0 * 1024.0) as u64)
         );
+    }
+
+    #[test]
+    fn test_extract_available_subtitles_filters_live_chat_and_prefers_manual() {
+        let doc = serde_json::json!({
+            "language": "fr",
+            "subtitles": {
+                "live_chat": [{ "ext": "json" }],
+                "en": [{ "ext": "vtt", "name": "English" }],
+                "fr": [{ "ext": "vtt", "name": "Français" }]
+            },
+            "automatic_captions": {
+                "fr": [{ "ext": "vtt", "name": "French (auto)" }],
+                "es": [{ "ext": "vtt", "name": "Spanish (auto)" }]
+            }
+        });
+        let tracks = extract_available_subtitles(&doc);
+        assert_eq!(tracks.len(), 2);
+        assert_eq!(tracks[0].language_code, "en");
+        assert_eq!(tracks[1].language_code, "fr");
+        assert!(tracks.iter().all(|t| !t.is_auto_generated));
     }
 
     #[test]

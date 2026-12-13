@@ -2,17 +2,13 @@
 // Copyright (C) 2026 PolySaver contributors
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import {
-  ThemeProvider,
-  CssBaseline,
-  Container,
-  Box,
-  Alert,
-  Snackbar,
-  Button,
-} from '@mui/material';
+import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { createAppTheme, resolveThemeMode } from './theme';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
+import { applyThemeClass, resolveThemeMode } from './theme';
 import { Header } from '../components/Header';
 import { DownloadForm } from '../components/DownloadForm';
 import { DownloadQueue } from '../components/DownloadQueue';
@@ -114,10 +110,23 @@ export const App: React.FC = () => {
     return settings.themeMode;
   }, [settings.themeMode, systemScheme]);
 
-  const theme = useMemo(
-    () => createAppTheme(activeThemeMode),
-    [activeThemeMode],
-  );
+  useEffect(() => {
+    applyThemeClass(activeThemeMode);
+  }, [activeThemeMode]);
+
+  // Auto-dismiss primary toast
+  useEffect(() => {
+    if (!toastMessage) return;
+    const timer = setTimeout(() => setToastMessage(null), 4000);
+    return () => clearTimeout(timer);
+  }, [toastMessage]);
+
+  // Auto-dismiss warning toast
+  useEffect(() => {
+    if (!warningToast) return;
+    const timer = setTimeout(() => setWarningToast(null), 8000);
+    return () => clearTimeout(timer);
+  }, [warningToast]);
 
   const tRef = useRef(t);
   useEffect(() => {
@@ -136,7 +145,6 @@ export const App: React.FC = () => {
           defaultIpcClient.listDownloadHistory(),
         ]);
         if (!isMounted) return;
-        // Filter out completed jobs from active queue to avoid duplicates with history
         setJobs(initialJobs.filter((j) => j.status !== 'completed'));
         setHistoryEntries(initialHistory);
       } catch {
@@ -179,9 +187,7 @@ export const App: React.FC = () => {
 
       const uCompleted = await onDownloadCompleted((job) => {
         if (!isMounted) return;
-        // Remove from active queue immediately
         setJobs((prev) => prev.filter((j) => j.id !== job.id));
-        // Refresh persistent history from backend
         void (async () => {
           try {
             const updatedHistory = await defaultIpcClient.listDownloadHistory();
@@ -189,7 +195,6 @@ export const App: React.FC = () => {
               setHistoryEntries(updatedHistory);
             }
           } catch {
-            // Fallback: manually construct entry if backend list fails
             const fallbackEntry: DownloadHistoryEntryDto = {
               id: job.id,
               downloadId: job.id,
@@ -208,13 +213,13 @@ export const App: React.FC = () => {
           }
         })();
 
+        setToastSeverity('success');
         setToastMessage(`${tRef.current('queue.status.completed')}: ${job.title || job.url}`);
       });
       if (isMounted) unlistenList.push(uCompleted); else uCompleted();
 
       const uFailed = await onDownloadFailed((job) => {
         if (!isMounted) return;
-        // Insert unknown jobs: a `failed` event for a job never received must not be lost.
         setJobs((prev) =>
           prev.some((j) => j.id === job.id)
             ? prev.map((j) => (j.id === job.id ? job : j))
@@ -229,7 +234,6 @@ export const App: React.FC = () => {
 
       const uCanceled = await onDownloadCanceled((job) => {
         if (!isMounted) return;
-        // Same insertion rule as `failed`, so a canceled event is never dropped.
         setJobs((prev) =>
           prev.some((j) => j.id === job.id)
             ? prev.map((j) => (j.id === job.id ? job : j))
@@ -238,7 +242,6 @@ export const App: React.FC = () => {
       });
       if (isMounted) unlistenList.push(uCanceled); else uCanceled();
 
-      // Non-fatal backend warnings (e.g. outdated engine on a successful download)
       const uWarning = await onDownloadWarning((warning) => {
         if (!isMounted) return;
         setWarningToast({ code: warning.code, message: warning.message });
@@ -256,8 +259,7 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Silent check on startup: an available update only shows the green button
-  // in the header, it never opens a dialog by itself.
+  // Silent check on startup: an available update only shows the green button in the header.
   useEffect(() => {
     let isMounted = true;
     const checkUpdates = async () => {
@@ -277,7 +279,6 @@ export const App: React.FC = () => {
   }, []);
 
   // Offer the JavaScript runtime once per session when none is usable.
-  // yt-dlp needs it for the full YouTube format list ("n challenge" solving).
   useEffect(() => {
     let isMounted = true;
     const checkRuntime = async () => {
@@ -311,7 +312,7 @@ export const App: React.FC = () => {
     [jobs],
   );
 
-  // 1. Fast Download: passes undefined preset and undefined output directory
+  // 1. Fast Download
   const handleFastDownload = useCallback(
     async (url: string): Promise<boolean> => {
       const job = await defaultIpcClient.startDownload(url, undefined, undefined);
@@ -324,7 +325,7 @@ export const App: React.FC = () => {
     [],
   );
 
-  // 2. Guided Download: analyzes URL and opens DownloadOptionsDialog
+  // 2. Guided Download
   const analyzeGenerationRef = useRef<number>(0);
 
   const handleGuidedDownload = useCallback(async (url: string) => {
@@ -339,7 +340,6 @@ export const App: React.FC = () => {
 
     try {
       const probe = await defaultIpcClient.analyzeUrl(url);
-      // Ignore responses belonging to a superseded or canceled analysis generation.
       if (analyzeGenerationRef.current !== generation) return;
       setProbeResult(probe);
     } catch (err) {
@@ -354,9 +354,7 @@ export const App: React.FC = () => {
     }
   }, [t]);
 
-  // Close the guided dialog and immediately abort any in-flight analysis process.
   const handleCancelAnalyze = useCallback(async () => {
-    // Invalidate the current generation so a late response cannot repopulate state.
     analyzeGenerationRef.current += 1;
     setDialogOpen(false);
     setIsAnalyzing(false);
@@ -371,12 +369,12 @@ export const App: React.FC = () => {
     }
   }, [t]);
 
-  // Confirmation from inside Guided Dialog
   const handleConfirmGuidedDownload = useCallback(
     async (
       chosenPreset: DownloadPresetDto,
       chosenOutputDirectory?: string,
       selectedUrls?: string[],
+      subtitleLanguage?: string,
     ) => {
       setIsSubmittingGuided(true);
       try {
@@ -385,12 +383,8 @@ export const App: React.FC = () => {
             ? chosenOutputDirectory
             : undefined;
 
-        // Playlist mode: one job per selected video, so each keeps its own progress,
-        // cancellation, retry and history entry. A failure here must never be silent.
         if (selectedUrls && selectedUrls.length > 0) {
           try {
-            // Positions come from the listing, so files are numbered in playlist
-            // order whatever subset was checked.
             const positions = new Map(
               (probeResult?.entries ?? []).map((entry) => [entry.url, entry.index]),
             );
@@ -426,6 +420,7 @@ export const App: React.FC = () => {
           dialogUrl,
           chosenPreset,
           outputDir,
+          subtitleLanguage,
         );
         setJobs((prev) => {
           if (prev.some((j) => j.id === job.id)) return prev;
@@ -439,7 +434,6 @@ export const App: React.FC = () => {
     [dialogUrl, probeResult, settings.downloadDirectory, t],
   );
 
-  // Cancel active job in pipeline
   const handleCancelJob = useCallback(async (jobId: string) => {
     try {
       const canceledJob = await defaultIpcClient.cancelDownload(jobId);
@@ -455,7 +449,6 @@ export const App: React.FC = () => {
     }
   }, [t]);
 
-  // Dismiss job from active queue in memory
   const handleDismissJob = useCallback(async (jobId: string) => {
     try {
       await defaultIpcClient.dismissDownload(jobId);
@@ -469,7 +462,6 @@ export const App: React.FC = () => {
     }
   }, [t]);
 
-  // Re-queue a failed job as a brand new entry (URL, preset and directory preserved)
   const handleRetryJob = useCallback(
     async (jobId: string) => {
       try {
@@ -489,7 +481,6 @@ export const App: React.FC = () => {
     [t],
   );
 
-  // Download and install a newer yt-dlp engine, then refresh the diagnostics
   const handleUpdateEngine = useCallback(async () => {
     setIsUpdatingEngine(true);
     setWarningToast(null);
@@ -507,7 +498,6 @@ export const App: React.FC = () => {
     }
   }, [t]);
 
-  // Remove history entry
   const handleRemoveHistoryEntry = useCallback(
     async (historyId: string) => {
       const previous = historyEntries;
@@ -517,13 +507,13 @@ export const App: React.FC = () => {
       } catch (err) {
         console.error('Failed to remove history entry:', err);
         setHistoryEntries(previous);
+        setToastSeverity('error');
         setToastMessage(t('errors.HISTORY_SAVE_FAILED'));
       }
     },
     [historyEntries, t],
   );
 
-  // Surface a component-level failure to the user (never console-only).
   const handleComponentError = useCallback((message: string) => {
     setToastSeverity('error');
     setToastMessage(message);
@@ -535,16 +525,8 @@ export const App: React.FC = () => {
   );
 
   return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
-      <Box
-        sx={{
-          minHeight: '100vh',
-          display: 'flex',
-          flexDirection: 'column',
-          bgcolor: 'background.default',
-        }}
-      >
+    <TooltipProvider delayDuration={300}>
+      <div className="flex min-h-screen flex-col bg-background text-foreground">
         <Header
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenHelp={() => setHelpOpen(true)}
@@ -552,7 +534,7 @@ export const App: React.FC = () => {
           onOpenUpdate={() => setUpdatePromptOpen(true)}
         />
 
-        <Container maxWidth="md" sx={{ py: { xs: 3, sm: 4 }, flexGrow: 1 }}>
+        <main className="mx-auto w-full max-w-[900px] flex-1 px-4 py-6 sm:px-6 sm:py-8">
           <DownloadForm
             onFastDownload={handleFastDownload}
             onGuidedDownload={handleGuidedDownload}
@@ -575,7 +557,7 @@ export const App: React.FC = () => {
             onRemoveEntry={handleRemoveHistoryEntry}
             onError={handleComponentError}
           />
-        </Container>
+        </main>
 
         {/* Guided Download Options Dialog */}
         <DownloadOptionsDialog
@@ -637,53 +619,74 @@ export const App: React.FC = () => {
           onOpenJsRuntimeSetup={() => setJsRuntimeDialogOpen(true)}
         />
 
-        <Snackbar
-          open={Boolean(toastMessage)}
-          autoHideDuration={4000}
-          onClose={() => setToastMessage(null)}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        >
-          <Alert
-            onClose={() => setToastMessage(null)}
-            severity={toastSeverity}
-            sx={{ width: '100%', borderRadius: 2 }}
-          >
-            {toastMessage}
-          </Alert>
-        </Snackbar>
+        {/* Bottom toast notification */}
+        {toastMessage && (
+          <div className="fixed bottom-5 left-1/2 z-50 w-full max-w-md -translate-x-1/2 px-4">
+            <Alert
+              variant={toastSeverity === 'error' ? 'destructive' : 'default'}
+              className={cn(
+                'relative flex items-center justify-between gap-3 rounded-xl pr-10 shadow-lg',
+                toastSeverity === 'success' &&
+                  'border-emerald-500/50 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/90 dark:text-emerald-100',
+                toastSeverity === 'warning' &&
+                  'border-amber-500/50 bg-amber-50 text-amber-900 dark:bg-amber-950/90 dark:text-amber-100',
+              )}
+            >
+              <AlertDescription className="text-sm font-medium">
+                {toastMessage}
+              </AlertDescription>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setToastMessage(null)}
+                aria-label={t('common.close')}
+                className="absolute top-2 right-2 h-6 w-6"
+              >
+                <X className="h-3.5 w-3.5" />
+              </Button>
+            </Alert>
+          </div>
+        )}
 
         {/* Non-fatal warnings (e.g. outdated engine reported during a successful download) */}
-        <Snackbar
-          open={Boolean(warningToast)}
-          autoHideDuration={8000}
-          onClose={() => setWarningToast(null)}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        >
-          <Alert
-            severity="warning"
-            onClose={() => setWarningToast(null)}
-            action={
-              <Button
-                color="inherit"
-                size="small"
-                onClick={() => {
-                  void handleUpdateEngine();
-                }}
-                disabled={isUpdatingEngine}
-                sx={{ textTransform: 'none', fontWeight: 600 }}
-              >
-                {isUpdatingEngine ? t('engine.updating') : t('engine.updateButton')}
-              </Button>
-            }
-            sx={{ width: '100%', borderRadius: 2 }}
-          >
-            {warningToast?.code === 'YTDLP_UPDATE_REQUIRED'
-              ? t('engine.outdatedMessage')
-              : warningToast?.message}
-          </Alert>
-        </Snackbar>
-      </Box>
-    </ThemeProvider>
+        {warningToast && (
+          <div className="fixed bottom-5 left-1/2 z-50 w-full max-w-lg -translate-x-1/2 px-4">
+            <Alert className="flex items-center justify-between gap-3 rounded-xl border-amber-500/50 bg-amber-50 text-amber-900 shadow-lg dark:bg-amber-950/90 dark:text-amber-100">
+              <AlertDescription className="text-sm font-medium">
+                {warningToast.code === 'YTDLP_UPDATE_REQUIRED'
+                  ? t('engine.outdatedMessage')
+                  : warningToast.message}
+              </AlertDescription>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    void handleUpdateEngine();
+                  }}
+                  disabled={isUpdatingEngine}
+                  className="font-semibold"
+                >
+                  {isUpdatingEngine ? t('engine.updating') : t('engine.updateButton')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setWarningToast(null)}
+                  aria-label={t('common.close')}
+                  className="h-7 w-7"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </Alert>
+          </div>
+        )}
+      </div>
+    </TooltipProvider>
   );
 };
 

@@ -181,6 +181,7 @@ impl MediaConverter for FfmpegConverter {
             ConvertRequest::VideoMuxOrTranscode {
                 video_input,
                 audio_input,
+                subtitle_input,
                 output_path,
                 format,
                 duration_seconds,
@@ -203,6 +204,7 @@ impl MediaConverter for FfmpegConverter {
                 let remux_args = build_video_ffmpeg_args(
                     &video_input,
                     audio_input.as_deref(),
+                    subtitle_input.as_deref(),
                     &remux_temp,
                     format,
                     true, // copy
@@ -242,6 +244,7 @@ impl MediaConverter for FfmpegConverter {
                 let transcode_args = build_video_ffmpeg_args(
                     &video_input,
                     audio_input.as_deref(),
+                    subtitle_input.as_deref(),
                     &transcode_temp,
                     format,
                     false, // transcode
@@ -389,6 +392,7 @@ impl MediaConverter for FfmpegConverter {
 fn build_video_ffmpeg_args(
     video_input: &Path,
     audio_input: Option<&Path>,
+    subtitle_input: Option<&Path>,
     output_path: &Path,
     format: OutputFormat,
     use_copy: bool,
@@ -404,16 +408,33 @@ fn build_video_ffmpeg_args(
         video_input.to_string_lossy().to_string(),
     ];
 
-    if let Some(audio) = audio_input {
+    let mut next_input_index = 1usize;
+    let audio_idx = if let Some(audio) = audio_input {
         args.push("-i".to_string());
         args.push(audio.to_string_lossy().to_string());
+        let idx = next_input_index;
+        next_input_index += 1;
+        Some(idx)
+    } else {
+        None
+    };
 
-        // Map video from input 0 and audio from input 1
+    let subtitle_idx = if let Some(subtitle) = subtitle_input {
+        args.push("-i".to_string());
+        args.push(subtitle.to_string_lossy().to_string());
+        let idx = next_input_index;
+        Some(idx)
+    } else {
+        None
+    };
+
+    if let Some(a_idx) = audio_idx {
+        // Map video from input 0 and audio from the dedicated audio input
         args.extend([
             "-map".to_string(),
             "0:v:0".to_string(),
             "-map".to_string(),
-            "1:a:0?".to_string(),
+            format!("{a_idx}:a:0?"),
         ]);
     } else {
         // Map best video and audio from single combined input
@@ -425,11 +446,28 @@ fn build_video_ffmpeg_args(
         ]);
     }
 
-    // Strip subtitles and data streams from container
-    args.extend(["-sn".to_string(), "-dn".to_string()]);
+    if let Some(s_idx) = subtitle_idx {
+        args.extend(["-map".to_string(), format!("{s_idx}:s:0?")]);
+        // Keep subtitle stream, strip data streams
+        args.push("-dn".to_string());
+    } else {
+        // Strip subtitles and data streams from container
+        args.extend(["-sn".to_string(), "-dn".to_string()]);
+    }
 
     if use_copy {
-        args.extend(["-c".to_string(), "copy".to_string()]);
+        if subtitle_idx.is_some() {
+            args.extend([
+                "-c:v".to_string(),
+                "copy".to_string(),
+                "-c:a".to_string(),
+                "copy".to_string(),
+                "-c:s".to_string(),
+                "mov_text".to_string(),
+            ]);
+        } else {
+            args.extend(["-c".to_string(), "copy".to_string()]);
+        }
     } else {
         args.extend([
             "-c:v".to_string(),
@@ -443,6 +481,9 @@ fn build_video_ffmpeg_args(
             "-b:a".to_string(),
             "192k".to_string(),
         ]);
+        if subtitle_idx.is_some() {
+            args.extend(["-c:s".to_string(), "mov_text".to_string()]);
+        }
     }
 
     match format {

@@ -4,10 +4,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ThemeProvider } from '@mui/material';
 import '../../src/i18n';
 import { setAppLanguage } from '../../src/i18n';
-import { createAppTheme } from '../../src/app/theme';
 import {
   DownloadOptionsDialog,
   closestAvailableQuality,
@@ -34,17 +32,15 @@ const singleVideo: ProbeResult = {
 
 function renderDialog(defaultPreset: DownloadPresetDto, onConfirmDownload = vi.fn()) {
   render(
-    <ThemeProvider theme={createAppTheme('light')}>
-      <DownloadOptionsDialog
-        open={true}
-        onClose={vi.fn()}
-        probeResult={singleVideo}
-        isLoading={false}
-        defaultPreset={defaultPreset}
-        defaultDownloadDirectory="~/Downloads/PolySaver"
-        onConfirmDownload={onConfirmDownload}
-      />
-    </ThemeProvider>,
+    <DownloadOptionsDialog
+      open={true}
+      onClose={vi.fn()}
+      probeResult={singleVideo}
+      isLoading={false}
+      defaultPreset={defaultPreset}
+      defaultDownloadDirectory="~/Downloads/PolySaver"
+      onConfirmDownload={onConfirmDownload}
+    />,
   );
   return onConfirmDownload;
 }

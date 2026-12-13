@@ -3,38 +3,47 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Drawer,
-  Box,
-  Typography,
-  IconButton,
-  Divider,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
-  TextField,
-  Card,
-  Chip,
-  Stack,
-  ToggleButtonGroup,
-  ToggleButton,
-  Tooltip,
-  Alert,
-  CircularProgress,
-  Button,
-} from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
-import LightModeIcon from '@mui/icons-material/LightMode';
-import DarkModeIcon from '@mui/icons-material/DarkMode';
-import LaptopIcon from '@mui/icons-material/Laptop';
-import VideocamIcon from '@mui/icons-material/Videocam';
-import AudiotrackIcon from '@mui/icons-material/Audiotrack';
-import RefreshIcon from '@mui/icons-material/Refresh';
-import UpgradeIcon from '@mui/icons-material/Upgrade';
-import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
-import FolderOpenIcon from '@mui/icons-material/FolderOpen';
+  AlertCircle,
+  ArrowUpCircle,
+  CheckCircle2,
+  FolderOpen,
+  Laptop,
+  Loader2,
+  Moon,
+  Music,
+  RefreshCw,
+  Sun,
+  Video,
+  X,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import type {
   AppSettingsDto,
   CookiesBrowser,
@@ -63,6 +72,8 @@ interface SettingsDrawerProps {
   onOpenJsRuntimeSetup?: () => void;
 }
 
+const COOKIES_NONE_VALUE = '__none__';
+
 export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   open,
   onClose,
@@ -79,8 +90,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     format: OutputFormat;
     videoQuality: VideoQuality;
   }>({
-    format:
-      settings.defaultPreset.format === 'mov' ? 'mov' : 'mp4',
+    format: settings.defaultPreset.format === 'mov' ? 'mov' : 'mp4',
     videoQuality: settings.defaultPreset.videoQuality ?? 'p1080',
   });
 
@@ -88,8 +98,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     format: OutputFormat;
     mp3Quality?: Mp3Quality;
   }>({
-    format:
-      settings.defaultPreset.format === 'flac' ? 'flac' : 'mp3',
+    format: settings.defaultPreset.format === 'flac' ? 'flac' : 'mp3',
     mp3Quality: settings.defaultPreset.mp3Quality ?? 'k320',
   });
 
@@ -112,7 +121,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   useEffect(() => {
     if (open) {
       setBrowseError(null);
-      fetchHealth();
+      void fetchHealth();
     }
   }, [open]);
 
@@ -140,7 +149,6 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     try {
       const res = await defaultIpcClient.healthCheck();
       setHealth(res);
-      // Best-effort engine update status; never blocks the drawer.
       try {
         const engine = await defaultIpcClient.checkEngineUpdate();
         setEngineStatus(engine);
@@ -148,7 +156,6 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
         setEngineStatus(null);
       }
     } catch {
-      // Distinguish "engine unavailable" from "could not read engine status".
       setHealthError(true);
     } finally {
       setLoadingHealth(false);
@@ -193,33 +200,14 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
   const handleEngineChannelChange = (channel: EngineChannel) => {
     onUpdateSettings({ engineChannel: channel }, true);
-    // Re-read the status against the newly selected channel.
     setTimeout(() => {
       void fetchHealth();
     }, 0);
   };
 
   const handleCookiesChange = (value: string) => {
-    const browser = value === '' ? undefined : (value as CookiesBrowser);
+    const browser = value === COOKIES_NONE_VALUE ? undefined : (value as CookiesBrowser);
     onUpdateSettings({ cookiesFromBrowser: browser }, true);
-  };
-
-  const handleThemeChange = (
-    _event: React.MouseEvent<HTMLElement>,
-    newTheme: ThemeMode | null,
-  ) => {
-    if (newTheme !== null) {
-      onUpdateSettings({ themeMode: newTheme }, true);
-    }
-  };
-
-  const handleLanguageChange = (
-    _event: React.MouseEvent<HTMLElement>,
-    newLang: Language | null,
-  ) => {
-    if (newLang !== null) {
-      onUpdateSettings({ language: newLang }, true);
-    }
   };
 
   const handleDirectoryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -240,11 +228,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     }
   };
 
-  const handleCategoryChange = (
-    _event: React.MouseEvent<HTMLElement>,
-    newCategory: 'video' | 'audio' | null,
-  ) => {
-    if (newCategory === null || newCategory === category) return;
+  const handleCategoryChange = (newCategory: string) => {
+    if (!newCategory || newCategory === category) return;
 
     if (newCategory === 'video') {
       const last = lastVideoPresetRef.current;
@@ -257,7 +242,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
         },
         true,
       );
-    } else {
+    } else if (newCategory === 'audio') {
       const last = lastAudioPresetRef.current;
       onUpdateSettings(
         {
@@ -331,594 +316,607 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   const activeLanguage = settings.language ?? (i18n.language === 'en' ? 'en' : 'fr');
 
   return (
-    <Drawer
-      anchor="right"
-      open={open}
-      onClose={onClose}
-      PaperProps={{
-        sx: {
-          width: { xs: '100%', sm: 420 },
-          p: 3,
-          boxSizing: 'border-box',
-          bgcolor: 'background.paper',
-        },
-      }}
-    >
-      {/* Header with Title & Live Save Status */}
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          mb: 2,
+    <TooltipProvider delayDuration={300}>
+      <Sheet
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) onClose();
         }}
       >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <Typography variant="h6" sx={{ fontWeight: 700 }}>
-            {t('settings.title')}
-          </Typography>
-        </Box>
-        <IconButton onClick={onClose} aria-label={t('settings.closeAria')} size="small">
-          <CloseIcon />
-        </IconButton>
-      </Box>
-
-      <Divider sx={{ mb: 2.5 }} />
-
-      <Stack spacing={3} sx={{ flexGrow: 1, overflowY: 'auto' }}>
-        {/* Language Selector [ 🇫🇷 Français ] [ 🇬🇧 English ] */}
-        <Box>
-          <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 700 }}>
-            {t('settings.language.label')}
-          </Typography>
-          <ToggleButtonGroup
-            value={activeLanguage}
-            exclusive
-            onChange={handleLanguageChange}
-            fullWidth
-            size="small"
-            aria-label={t('settings.language.label')}
-          >
-            <ToggleButton value="fr" aria-label={t('settings.language.frAria')}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <span role="img" aria-label="France">🇫🇷</span>
-                <Typography variant="body2">{t('settings.language.fr')}</Typography>
-              </Box>
-            </ToggleButton>
-            <ToggleButton value="en" aria-label={t('settings.language.enAria')}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <span role="img" aria-label="United Kingdom">🇬🇧</span>
-                <Typography variant="body2">{t('settings.language.en')}</Typography>
-              </Box>
-            </ToggleButton>
-          </ToggleButtonGroup>
-        </Box>
-
-        {/* Theme Mode Toggle (3 Icons: Light, Dark, System) */}
-        <Box>
-          <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 700 }}>
-            {t('settings.theme.label')}
-          </Typography>
-          <ToggleButtonGroup
-            value={settings.themeMode}
-            exclusive
-            onChange={handleThemeChange}
-            fullWidth
-            size="small"
-            aria-label={t('settings.theme.label')}
-          >
-            <ToggleButton value="light" aria-label={t('settings.theme.lightAria')}>
-              <Tooltip title={t('settings.theme.light')}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <LightModeIcon fontSize="small" />
-                  <Typography variant="body2">{t('settings.theme.light')}</Typography>
-                </Box>
-              </Tooltip>
-            </ToggleButton>
-            <ToggleButton value="dark" aria-label={t('settings.theme.darkAria')}>
-              <Tooltip title={t('settings.theme.dark')}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <DarkModeIcon fontSize="small" />
-                  <Typography variant="body2">{t('settings.theme.dark')}</Typography>
-                </Box>
-              </Tooltip>
-            </ToggleButton>
-            <ToggleButton value="system" aria-label={t('settings.theme.systemAria')}>
-              <Tooltip title={t('settings.theme.system')}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <LaptopIcon fontSize="small" />
-                  <Typography variant="body2">{t('settings.theme.system')}</Typography>
-                </Box>
-              </Tooltip>
-            </ToggleButton>
-          </ToggleButtonGroup>
-        </Box>
-
-        {/* Download Directory with Native Browse Button */}
-        <Box>
-          <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 700 }}>
-            {t('settings.directory.label')}
-          </Typography>
-          <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-            <TextField
-              fullWidth
-              size="small"
-              value={settings.downloadDirectory}
-              onChange={handleDirectoryChange}
-              placeholder={t('settings.directory.placeholder')}
-              inputProps={{ 'aria-label': t('settings.directory.label') }}
-            />
+        <SheetContent
+          side="right"
+          showCloseButton={false}
+          className="flex w-full flex-col gap-0 p-6 sm:max-w-[420px]"
+          aria-describedby={undefined}
+        >
+          {/* Header with Title & Close */}
+          <SheetHeader className="flex flex-row items-center justify-between space-y-0 p-0 pb-4">
+            <SheetTitle className="text-lg font-bold">{t('settings.title')}</SheetTitle>
             <Button
-              variant="outlined"
-              size="small"
-              startIcon={<FolderOpenIcon />}
-              onClick={handleBrowseClick}
-              aria-label={t('settings.directory.browseAria')}
-              sx={{
-                whiteSpace: 'nowrap',
-                minWidth: 'auto',
-                height: 40,
-                px: 1.5,
-                fontWeight: 600,
-                textTransform: 'none',
-              }}
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={onClose}
+              aria-label={t('settings.closeAria')}
+              className="h-8 w-8 text-muted-foreground"
             >
-              {t('settings.directory.browseButton')}
+              <X className="h-4 w-4" />
             </Button>
-          </Box>
-          {browseError && (
-            <Alert severity="error" sx={{ mt: 1 }} onClose={() => setBrowseError(null)}>
-              {browseError}
-            </Alert>
-          )}
-        </Box>
+          </SheetHeader>
 
-        {/* Default Format: Exclusive Category & Contextual Selectors */}
-        <Box>
-          <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 700 }}>
-            {t('settings.defaultPreset.label')}
-          </Typography>
-          <Stack spacing={1.5}>
-            {/* Category Toggle [ Vidéo ] [ Audio ] */}
-            <ToggleButtonGroup
-              value={category}
-              exclusive
-              onChange={handleCategoryChange}
-              fullWidth
-              size="small"
-            >
-              <ToggleButton value="video" sx={{ gap: 0.75 }}>
-                <VideocamIcon fontSize="small" />
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  {t('common.video')}
-                </Typography>
-              </ToggleButton>
-              <ToggleButton value="audio" sx={{ gap: 0.75 }}>
-                <AudiotrackIcon fontSize="small" />
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  {t('common.audio')}
-                </Typography>
-              </ToggleButton>
-            </ToggleButtonGroup>
+          <Separator className="mb-5" />
 
-            {/* Video Format & Quality */}
-            {category === 'video' && (
-              <>
-                <FormControl fullWidth size="small">
-                  <InputLabel id="drawer-video-format-label">{t('common.format')}</InputLabel>
-                  <Select
-                    labelId="drawer-video-format-label"
-                    value={settings.defaultPreset.format}
-                    label={t('common.format')}
-                    onChange={(e) =>
-                      handleFormatChange(e.target.value as OutputFormat)
-                    }
+          <div className="flex flex-1 flex-col gap-6 overflow-y-auto pr-1">
+            {/* Language Selector [ Français ] [ English ] */}
+            <div>
+              <div className="mb-2 text-sm font-bold text-foreground">
+                {t('settings.language.label')}
+              </div>
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                value={activeLanguage}
+                onValueChange={(value) => {
+                  if (value === 'fr' || value === 'en') {
+                    onUpdateSettings({ language: value as Language }, true);
+                  }
+                }}
+                aria-label={t('settings.language.label')}
+                className="grid w-full grid-cols-2"
+              >
+                <ToggleGroupItem
+                  value="fr"
+                  aria-label={t('settings.language.frAria')}
+                  className="gap-2"
+                >
+                  <span role="img" aria-label="France">🇫🇷</span>
+                  <span className="text-sm">{t('settings.language.fr')}</span>
+                </ToggleGroupItem>
+                <ToggleGroupItem
+                  value="en"
+                  aria-label={t('settings.language.enAria')}
+                  className="gap-2"
+                >
+                  <span role="img" aria-label="United Kingdom">🇬🇧</span>
+                  <span className="text-sm">{t('settings.language.en')}</span>
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </div>
+
+            {/* Theme Mode Toggle (Light, Dark, System) */}
+            <div>
+              <div className="mb-2 text-sm font-bold text-foreground">
+                {t('settings.theme.label')}
+              </div>
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                value={settings.themeMode}
+                onValueChange={(value) => {
+                  if (value === 'light' || value === 'dark' || value === 'system') {
+                    onUpdateSettings({ themeMode: value as ThemeMode }, true);
+                  }
+                }}
+                aria-label={t('settings.theme.label')}
+                className="grid w-full grid-cols-3"
+              >
+                <ToggleGroupItem
+                  value="light"
+                  aria-label={t('settings.theme.lightAria')}
+                  className="gap-1.5"
+                >
+                  <Sun className="h-4 w-4" />
+                  <span className="text-xs sm:text-sm">{t('settings.theme.light')}</span>
+                </ToggleGroupItem>
+                <ToggleGroupItem
+                  value="dark"
+                  aria-label={t('settings.theme.darkAria')}
+                  className="gap-1.5"
+                >
+                  <Moon className="h-4 w-4" />
+                  <span className="text-xs sm:text-sm">{t('settings.theme.dark')}</span>
+                </ToggleGroupItem>
+                <ToggleGroupItem
+                  value="system"
+                  aria-label={t('settings.theme.systemAria')}
+                  className="gap-1.5"
+                >
+                  <Laptop className="h-4 w-4" />
+                  <span className="text-xs sm:text-sm">{t('settings.theme.system')}</span>
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </div>
+
+            {/* Download Directory with Native Browse Button */}
+            <div>
+              <div className="mb-2 text-sm font-bold text-foreground">
+                {t('settings.directory.label')}
+              </div>
+              <div className="flex items-center gap-2">
+                <Input
+                  value={settings.downloadDirectory}
+                  onChange={handleDirectoryChange}
+                  placeholder={t('settings.directory.placeholder')}
+                  aria-label={t('settings.directory.label')}
+                  className="h-9 flex-1"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleBrowseClick}
+                  aria-label={t('settings.directory.browseAria')}
+                  className="h-9 shrink-0 whitespace-nowrap font-semibold"
+                >
+                  <FolderOpen className="h-4 w-4" />
+                  {t('settings.directory.browseButton')}
+                </Button>
+              </div>
+              {browseError && (
+                <Alert variant="destructive" className="relative mt-2 pr-10">
+                  <AlertDescription>{browseError}</AlertDescription>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setBrowseError(null)}
+                    aria-label={t('common.close')}
+                    className="absolute top-2 right-2 h-6 w-6"
                   >
-                    <MenuItem value="mp4">MP4</MenuItem>
-                    <MenuItem value="mov">MOV</MenuItem>
-                  </Select>
-                </FormControl>
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                </Alert>
+              )}
+            </div>
 
-                <FormControl fullWidth size="small">
-                  <InputLabel id="drawer-video-quality-label">{t('common.quality')}</InputLabel>
-                  <Select
-                    labelId="drawer-video-quality-label"
-                    value={settings.defaultPreset.videoQuality ?? 'p1080'}
-                    label={t('common.quality')}
-                    onChange={(e) =>
-                      handleVideoQualityChange(e.target.value as VideoQuality)
-                    }
-                  >
-                    <MenuItem value="best">{t('dialog.bestQuality')}</MenuItem>
-                    <MenuItem value="p2160">2160p · 4K</MenuItem>
-                    <MenuItem value="p1440">1440p · 2K</MenuItem>
-                    <MenuItem value="p1080">1080p · Full HD</MenuItem>
-                    <MenuItem value="p720">720p · HD</MenuItem>
-                    <MenuItem value="p480">480p · SD</MenuItem>
-                    <MenuItem value="p360">360p</MenuItem>
-                    <MenuItem value="p240">240p</MenuItem>
-                    <MenuItem value="p144">144p</MenuItem>
-                  </Select>
-                </FormControl>
-              </>
-            )}
+            {/* Default Format: Exclusive Category & Contextual Selectors */}
+            <div>
+              <div className="mb-2 text-sm font-bold text-foreground">
+                {t('settings.defaultPreset.label')}
+              </div>
+              <div className="flex flex-col gap-3">
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  value={category}
+                  onValueChange={handleCategoryChange}
+                  className="grid w-full grid-cols-2"
+                >
+                  <ToggleGroupItem value="video" className="gap-1.5 font-semibold">
+                    <Video className="h-4 w-4" />
+                    {t('common.video')}
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="audio" className="gap-1.5 font-semibold">
+                    <Music className="h-4 w-4" />
+                    {t('common.audio')}
+                  </ToggleGroupItem>
+                </ToggleGroup>
 
-            {/* Audio Format & Quality */}
-            {category === 'audio' && (
-              <>
-                <FormControl fullWidth size="small">
-                  <InputLabel id="drawer-audio-format-label">{t('common.format')}</InputLabel>
-                  <Select
-                    labelId="drawer-audio-format-label"
-                    value={settings.defaultPreset.format}
-                    label={t('common.format')}
-                    onChange={(e) =>
-                      handleFormatChange(e.target.value as OutputFormat)
-                    }
-                  >
-                    <MenuItem value="mp3">MP3</MenuItem>
-                    <MenuItem value="flac">FLAC</MenuItem>
-                  </Select>
-                </FormControl>
+                {category === 'video' && (
+                  <>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="drawer-video-format" className="text-xs text-muted-foreground">
+                        {t('common.format')}
+                      </Label>
+                      <Select
+                        value={settings.defaultPreset.format}
+                        onValueChange={(v) => handleFormatChange(v as OutputFormat)}
+                      >
+                        <SelectTrigger id="drawer-video-format" className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="mp4">MP4</SelectItem>
+                          <SelectItem value="mov">MOV</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
 
-                {settings.defaultPreset.format === 'mp3' && (
-                  <FormControl fullWidth size="small">
-                    <InputLabel id="drawer-mp3-quality-label">{t('common.quality')}</InputLabel>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="drawer-video-quality" className="text-xs text-muted-foreground">
+                        {t('common.quality')}
+                      </Label>
+                      <Select
+                        value={settings.defaultPreset.videoQuality ?? 'p1080'}
+                        onValueChange={(v) => handleVideoQualityChange(v as VideoQuality)}
+                      >
+                        <SelectTrigger id="drawer-video-quality" className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="best">{t('dialog.bestQuality')}</SelectItem>
+                          <SelectItem value="p2160">2160p · 4K</SelectItem>
+                          <SelectItem value="p1440">1440p · 2K</SelectItem>
+                          <SelectItem value="p1080">1080p · Full HD</SelectItem>
+                          <SelectItem value="p720">720p · HD</SelectItem>
+                          <SelectItem value="p480">480p · SD</SelectItem>
+                          <SelectItem value="p360">360p</SelectItem>
+                          <SelectItem value="p240">240p</SelectItem>
+                          <SelectItem value="p144">144p</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </>
+                )}
+
+                {category === 'audio' && (
+                  <>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="drawer-audio-format" className="text-xs text-muted-foreground">
+                        {t('common.format')}
+                      </Label>
+                      <Select
+                        value={settings.defaultPreset.format}
+                        onValueChange={(v) => handleFormatChange(v as OutputFormat)}
+                      >
+                        <SelectTrigger id="drawer-audio-format" className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="mp3">MP3</SelectItem>
+                          <SelectItem value="flac">FLAC</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {settings.defaultPreset.format === 'mp3' && (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="drawer-mp3-quality" className="text-xs text-muted-foreground">
+                          {t('common.quality')}
+                        </Label>
+                        <Select
+                          value={settings.defaultPreset.mp3Quality ?? 'k320'}
+                          onValueChange={(v) => handleMp3QualityChange(v as Mp3Quality)}
+                        >
+                          <SelectTrigger id="drawer-mp3-quality" className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="k320">320 kb/s</SelectItem>
+                            <SelectItem value="k256">256 kb/s</SelectItem>
+                            <SelectItem value="k192">192 kb/s</SelectItem>
+                            <SelectItem value="k128">128 kb/s</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+
+                    {settings.defaultPreset.format === 'flac' && (
+                      <p className="px-0.5 text-xs text-muted-foreground">
+                        FLAC · {t('dialog.losslessQuality')}
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Compact Diagnostics */}
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-sm font-bold text-foreground">
+                  {t('settings.diagnostics.label')}
+                </span>
+                <div className="flex items-center gap-1">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={handleUpdateEngine}
+                        disabled={isUpdatingEngine || loadingHealth}
+                        aria-label={t('engine.updateButton')}
+                        className="h-7 w-7"
+                      >
+                        {isUpdatingEngine ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <ArrowUpCircle className="h-3.5 w-3.5" />
+                        )}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t('engine.updateButton')}</TooltipContent>
+                  </Tooltip>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2.5">
+                {healthError && (
+                  <Alert className="relative border-amber-500/50 bg-amber-500/10 pr-10 text-amber-800 dark:text-amber-200">
+                    <AlertDescription>{t('engine.diagnosticsFailed')}</AlertDescription>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setHealthError(false)}
+                      aria-label={t('common.close')}
+                      className="absolute top-2 right-2 h-6 w-6"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  </Alert>
+                )}
+
+                {/* yt-dlp card */}
+                <Card className="rounded-xl border border-border p-3 shadow-none">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-semibold text-foreground">yt-dlp</div>
+                      {health?.ytdlp.version && (
+                        <div className="text-xs text-muted-foreground">
+                          {t('engine.currentVersion')} : v{health.ytdlp.version}
+                        </div>
+                      )}
+                      {engineStatus?.latestVersion && (
+                        <div className="text-xs text-muted-foreground">
+                          {t('engine.latestVersion')} : v{engineStatus.latestVersion}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {engineStatus?.outdated && (
+                        <Badge
+                          variant="outline"
+                          className="border-amber-500/60 text-xs text-amber-600 dark:text-amber-400"
+                        >
+                          {t('engine.outdatedTitle')}
+                        </Badge>
+                      )}
+                      <Badge
+                        variant="outline"
+                        className={
+                          health?.ytdlp.isReady
+                            ? 'gap-1 border-emerald-500/60 text-xs text-emerald-600 dark:text-emerald-400'
+                            : 'gap-1 border-destructive/60 text-xs text-destructive'
+                        }
+                      >
+                        {health?.ytdlp.isReady ? (
+                          <CheckCircle2 className="h-3 w-3" />
+                        ) : (
+                          <AlertCircle className="h-3 w-3" />
+                        )}
+                        {health?.ytdlp.isReady
+                          ? t('settings.diagnostics.ready')
+                          : t('settings.diagnostics.unavailable')}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  {(engineStatus?.outdated || engineStatus?.canUpdate) && (
+                    <div className="mt-2.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleUpdateEngine}
+                        disabled={isUpdatingEngine || isRollingBackEngine}
+                        className="w-full font-semibold"
+                      >
+                        {isUpdatingEngine ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <RefreshCw className="h-3.5 w-3.5" />
+                        )}
+                        {isUpdatingEngine ? t('engine.updating') : t('engine.updateButton')}
+                      </Button>
+                    </div>
+                  )}
+
+                  {/* Release channel selector */}
+                  <div className="mt-3 space-y-1.5">
+                    <Label htmlFor="engine-channel-select" className="text-xs text-muted-foreground">
+                      {t('engine.channelLabel')}
+                    </Label>
                     <Select
-                      labelId="drawer-mp3-quality-label"
-                      value={settings.defaultPreset.mp3Quality ?? 'k320'}
-                      label={t('common.quality')}
-                      onChange={(e) =>
-                        handleMp3QualityChange(e.target.value as Mp3Quality)
+                      value={settings.engineChannel ?? 'stable'}
+                      onValueChange={(v) => handleEngineChannelChange(v as EngineChannel)}
+                    >
+                      <SelectTrigger id="engine-channel-select" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="stable">{t('engine.channelStable')}</SelectItem>
+                        <SelectItem value="nightly">{t('engine.channelNightly')}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[0.7rem] leading-snug text-muted-foreground">
+                      {t('engine.channelHelp')}
+                    </p>
+                  </div>
+
+                  {engineStatus?.canRollback && (
+                    <div className="mt-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleRollbackEngine}
+                        disabled={isUpdatingEngine || isRollingBackEngine}
+                        className="w-full text-xs font-semibold"
+                      >
+                        {t('engine.rollbackButton')}
+                      </Button>
+                    </div>
+                  )}
+
+                  {engineUpdateDone && (
+                    <Alert className="relative mt-2 border-emerald-500/50 bg-emerald-500/10 pr-10 text-emerald-800 dark:text-emerald-200">
+                      <AlertDescription>{t('engine.upToDate')}</AlertDescription>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setEngineUpdateDone(false)}
+                        aria-label={t('common.close')}
+                        className="absolute top-2 right-2 h-6 w-6"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </Alert>
+                  )}
+
+                  {engineUpdateError && (
+                    <Alert variant="destructive" className="relative mt-2 pr-10">
+                      <AlertDescription>{engineUpdateError}</AlertDescription>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setEngineUpdateError(null)}
+                        aria-label={t('common.close')}
+                        className="absolute top-2 right-2 h-6 w-6"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </Alert>
+                  )}
+                </Card>
+
+                {/* Cookie source */}
+                <Card className="rounded-xl border border-border p-3 shadow-none">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="cookies-browser-select" className="text-xs text-muted-foreground">
+                      {t('settings.cookies.label')}
+                    </Label>
+                    <Select
+                      value={settings.cookiesFromBrowser ?? COOKIES_NONE_VALUE}
+                      onValueChange={handleCookiesChange}
+                    >
+                      <SelectTrigger id="cookies-browser-select" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={COOKIES_NONE_VALUE}>
+                          {t('settings.cookies.none')}
+                        </SelectItem>
+                        <SelectItem value="firefox">Firefox</SelectItem>
+                        <SelectItem value="chrome">Chrome</SelectItem>
+                        <SelectItem value="chromium">Chromium</SelectItem>
+                        <SelectItem value="brave">Brave</SelectItem>
+                        <SelectItem value="edge">Edge</SelectItem>
+                        <SelectItem value="vivaldi">Vivaldi</SelectItem>
+                        <SelectItem value="opera">Opera</SelectItem>
+                        <SelectItem value="safari">Safari</SelectItem>
+                        <SelectItem value="whale">Whale</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <p className="mt-2 text-[0.7rem] leading-snug text-muted-foreground">
+                    {t('settings.cookies.helperText')}
+                  </p>
+                  {settings.cookiesFromBrowser === 'firefox' && (
+                    <p className="mt-1 text-[0.7rem] text-emerald-600 dark:text-emerald-400">
+                      {t('settings.cookies.firefoxHint')}
+                    </p>
+                  )}
+                  {settings.cookiesFromBrowser &&
+                    ['chrome', 'chromium', 'brave', 'edge', 'vivaldi'].includes(
+                      settings.cookiesFromBrowser,
+                    ) && (
+                      <p className="mt-1 text-[0.7rem] text-amber-600 dark:text-amber-400">
+                        {t('settings.cookies.chromiumHint')}
+                      </p>
+                    )}
+                  {settings.cookiesFromBrowser === 'safari' && (
+                    <p className="mt-1 text-[0.7rem] text-amber-600 dark:text-amber-400">
+                      {t('settings.cookies.safariHint')}
+                    </p>
+                  )}
+                </Card>
+
+                {/* FFmpeg */}
+                <Card className="rounded-xl border border-border p-3 shadow-none">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-semibold text-foreground">FFmpeg</div>
+                      {health?.ffmpeg.version && (
+                        <div className="text-xs text-muted-foreground">
+                          {health.ffmpeg.version.split(' ').slice(0, 3).join(' ')}
+                        </div>
+                      )}
+                    </div>
+                    <Badge
+                      variant="outline"
+                      className={
+                        health?.ffmpeg.isReady
+                          ? 'gap-1 border-emerald-500/60 text-xs text-emerald-600 dark:text-emerald-400'
+                          : 'gap-1 border-destructive/60 text-xs text-destructive'
                       }
                     >
-                      <MenuItem value="k320">320 kb/s</MenuItem>
-                      <MenuItem value="k256">256 kb/s</MenuItem>
-                      <MenuItem value="k192">192 kb/s</MenuItem>
-                      <MenuItem value="k128">128 kb/s</MenuItem>
-                    </Select>
-                  </FormControl>
-                )}
+                      {health?.ffmpeg.isReady ? (
+                        <CheckCircle2 className="h-3 w-3" />
+                      ) : (
+                        <AlertCircle className="h-3 w-3" />
+                      )}
+                      {health?.ffmpeg.isReady
+                        ? t('settings.diagnostics.ready')
+                        : t('settings.diagnostics.unavailable')}
+                    </Badge>
+                  </div>
+                </Card>
 
-                {settings.defaultPreset.format === 'flac' && (
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ px: 0.5 }}
-                  >
-                    FLAC · {t('dialog.losslessQuality')}
-                  </Typography>
-                )}
-              </>
-            )}
-          </Stack>
-        </Box>
+                {/* JavaScript runtime */}
+                <Card className="rounded-xl border border-border p-3 shadow-none">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-semibold text-foreground">
+                        {t('engine.jsRuntimeLabel')}
+                      </div>
+                      {health?.jsRuntime?.version ? (
+                        <div className="text-xs text-muted-foreground">
+                          {t('jsRuntime.currentVersion')} : {health.jsRuntime.kind ?? ''}{' '}
+                          {health.jsRuntime.version}
+                        </div>
+                      ) : (
+                        <div className="text-xs text-muted-foreground">
+                          {t('engine.jsRuntimeMissing')}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {!health?.jsRuntime?.isReady && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => onOpenJsRuntimeSetup?.()}
+                          className="h-7 text-xs font-semibold"
+                        >
+                          {t('engine.jsRuntimeSetupButton')}
+                        </Button>
+                      )}
+                      <Badge
+                        variant="outline"
+                        className={
+                          health?.jsRuntime?.isReady
+                            ? 'gap-1 border-emerald-500/60 text-xs text-emerald-600 dark:text-emerald-400'
+                            : 'gap-1 border-amber-500/60 text-xs text-amber-600 dark:text-amber-400'
+                        }
+                      >
+                        {health?.jsRuntime?.isReady ? (
+                          <CheckCircle2 className="h-3 w-3" />
+                        ) : (
+                          <AlertCircle className="h-3 w-3" />
+                        )}
+                        {health?.jsRuntime?.isReady
+                          ? t('settings.diagnostics.ready')
+                          : t('settings.diagnostics.unavailable')}
+                      </Badge>
+                    </div>
+                  </div>
+                </Card>
+              </div>
+            </div>
 
-        {/* Compact Diagnostics */}
-        <Box>
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              mb: 1,
-            }}
-          >
-            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-              {t('settings.diagnostics.label')}
-            </Typography>
-            <Stack direction="row" spacing={0.5} alignItems="center">
-              <Tooltip title={t('settings.diagnostics.refreshAria')}>
-                <span>
-                  <IconButton
-                    size="small"
-                    onClick={fetchHealth}
-                    disabled={loadingHealth}
-                    aria-label={t('settings.diagnostics.refreshAria')}
-                  >
-                    {loadingHealth ? (
-                      <CircularProgress size={14} />
-                    ) : (
-                      <RefreshIcon fontSize="small" />
-                    )}
-                  </IconButton>
-                </span>
-              </Tooltip>
-              <Tooltip title={t('engine.updateButton')}>
-                <span>
-                  <IconButton
-                    size="small"
-                    onClick={handleUpdateEngine}
-                    disabled={isUpdatingEngine || loadingHealth}
-                    aria-label={t('engine.updateButton')}
-                  >
-                    {isUpdatingEngine ? (
-                      <CircularProgress size={14} />
-                    ) : (
-                      <UpgradeIcon fontSize="small" />
-                    )}
-                  </IconButton>
-                </span>
-              </Tooltip>
-            </Stack>
-          </Box>
-
-          <Stack spacing={1}>
-            {healthError && (
-              <Alert severity="warning" onClose={() => setHealthError(false)}>
-                {t('engine.diagnosticsFailed')}
+            {errorMessage && (
+              <Alert variant="destructive">
+                <AlertDescription>{errorMessage}</AlertDescription>
               </Alert>
             )}
-            <Card variant="outlined" sx={{ p: 1.25 }}>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <Box>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    yt-dlp
-                  </Typography>
-                  {health?.ytdlp.version && (
-                    <Typography variant="caption" color="text.secondary" component="div">
-                      {t('engine.currentVersion')} : v{health.ytdlp.version}
-                    </Typography>
-                  )}
-                  {engineStatus?.latestVersion && (
-                    <Typography variant="caption" color="text.secondary" component="div">
-                      {t('engine.latestVersion')} : v{engineStatus.latestVersion}
-                    </Typography>
-                  )}
-                </Box>
-                <Stack direction="row" spacing={0.5} alignItems="center">
-                  {engineStatus?.outdated && (
-                    <Chip
-                      size="small"
-                      label={t('engine.outdatedTitle')}
-                      color="warning"
-                      variant="outlined"
-                      sx={{ height: 22, fontSize: '0.75rem' }}
-                    />
-                  )}
-                  <Chip
-                    size="small"
-                    icon={
-                      health?.ytdlp.isReady ? (
-                        <CheckCircleOutlineIcon fontSize="small" />
-                      ) : (
-                        <ErrorOutlineIcon fontSize="small" />
-                      )
-                    }
-                    label={health?.ytdlp.isReady ? t('settings.diagnostics.ready') : t('settings.diagnostics.unavailable')}
-                    color={health?.ytdlp.isReady ? 'success' : 'error'}
-                    variant="outlined"
-                    sx={{ height: 22, fontSize: '0.75rem' }}
-                  />
-                </Stack>
-              </Box>
-              {(engineStatus?.outdated || engineStatus?.canUpdate) && (
-                <Box sx={{ mt: 1 }}>
-                  <Button
-                    fullWidth
-                    size="small"
-                    variant="outlined"
-                    startIcon={
-                      isUpdatingEngine ? (
-                        <CircularProgress size={14} color="inherit" />
-                      ) : (
-                        <RefreshIcon fontSize="small" />
-                      )
-                    }
-                    onClick={handleUpdateEngine}
-                    disabled={isUpdatingEngine || isRollingBackEngine}
-                    sx={{ textTransform: 'none', fontWeight: 600 }}
-                  >
-                    {isUpdatingEngine ? t('engine.updating') : t('engine.updateButton')}
-                  </Button>
-                </Box>
-              )}
-
-              {/* Release channel selector (stable / nightly) */}
-              <Box sx={{ mt: 1.25 }}>
-                <FormControl fullWidth size="small">
-                  <InputLabel id="engine-channel-label">{t('engine.channelLabel')}</InputLabel>
-                  <Select
-                    labelId="engine-channel-label"
-                    value={settings.engineChannel ?? 'stable'}
-                    label={t('engine.channelLabel')}
-                    onChange={(e) =>
-                      handleEngineChannelChange(e.target.value as EngineChannel)
-                    }
-                  >
-                    <MenuItem value="stable">{t('engine.channelStable')}</MenuItem>
-                    <MenuItem value="nightly">{t('engine.channelNightly')}</MenuItem>
-                  </Select>
-                </FormControl>
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ display: 'block', mt: 0.5, fontSize: '0.7rem', lineHeight: 1.35 }}
-                >
-                  {t('engine.channelHelp')}
-                </Typography>
-              </Box>
-
-              {/* Rollback to the binary backed up before the last update */}
-              {engineStatus?.canRollback && (
-                <Box sx={{ mt: 1 }}>
-                  <Button
-                    fullWidth
-                    size="small"
-                    variant="text"
-                    color="inherit"
-                    onClick={handleRollbackEngine}
-                    disabled={isUpdatingEngine || isRollingBackEngine}
-                    sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.78rem' }}
-                  >
-                    {t('engine.rollbackButton')}
-                  </Button>
-                </Box>
-              )}
-
-              {engineUpdateDone && (
-                <Alert severity="success" sx={{ mt: 1 }} onClose={() => setEngineUpdateDone(false)}>
-                  {t('engine.upToDate')}
-                </Alert>
-              )}
-              {engineUpdateError && (
-                <Alert severity="error" sx={{ mt: 1 }} onClose={() => setEngineUpdateError(null)}>
-                  {engineUpdateError}
-                </Alert>
-              )}
-            </Card>
-
-            {/* Cookie source: browser name only, no cookie data is ever read or stored */}
-            <Card variant="outlined" sx={{ p: 1.25 }}>
-              <FormControl fullWidth size="small">
-                <InputLabel id="cookies-browser-label">{t('settings.cookies.label')}</InputLabel>
-                <Select
-                  labelId="cookies-browser-label"
-                  value={settings.cookiesFromBrowser ?? ''}
-                  label={t('settings.cookies.label')}
-                  onChange={(e) => handleCookiesChange(e.target.value)}
-                >
-                  <MenuItem value="">{t('settings.cookies.none')}</MenuItem>
-                  <MenuItem value="firefox">Firefox</MenuItem>
-                  <MenuItem value="chrome">Chrome</MenuItem>
-                  <MenuItem value="chromium">Chromium</MenuItem>
-                  <MenuItem value="brave">Brave</MenuItem>
-                  <MenuItem value="edge">Edge</MenuItem>
-                  <MenuItem value="vivaldi">Vivaldi</MenuItem>
-                  <MenuItem value="opera">Opera</MenuItem>
-                  <MenuItem value="safari">Safari</MenuItem>
-                  <MenuItem value="whale">Whale</MenuItem>
-                </Select>
-              </FormControl>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: 'block', mt: 0.75, fontSize: '0.7rem', lineHeight: 1.35 }}
-              >
-                {t('settings.cookies.helperText')}
-              </Typography>
-              {settings.cookiesFromBrowser === 'firefox' && (
-                <Typography variant="caption" color="success.main" sx={{ display: 'block', mt: 0.5, fontSize: '0.7rem' }}>
-                  {t('settings.cookies.firefoxHint')}
-                </Typography>
-              )}
-              {settings.cookiesFromBrowser &&
-                ['chrome', 'chromium', 'brave', 'edge', 'vivaldi'].includes(
-                  settings.cookiesFromBrowser,
-                ) && (
-                  <Typography variant="caption" color="warning.main" sx={{ display: 'block', mt: 0.5, fontSize: '0.7rem' }}>
-                    {t('settings.cookies.chromiumHint')}
-                  </Typography>
-                )}
-              {settings.cookiesFromBrowser === 'safari' && (
-                <Typography variant="caption" color="warning.main" sx={{ display: 'block', mt: 0.5, fontSize: '0.7rem' }}>
-                  {t('settings.cookies.safariHint')}
-                </Typography>
-              )}
-            </Card>
-
-            <Card variant="outlined" sx={{ p: 1.25 }}>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <Box>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    FFmpeg
-                  </Typography>
-                  {health?.ffmpeg.version && (
-                    <Typography variant="caption" color="text.secondary">
-                      {health.ffmpeg.version.split(' ').slice(0, 3).join(' ')}
-                    </Typography>
-                  )}
-                </Box>
-                <Chip
-                  size="small"
-                  icon={
-                    health?.ffmpeg.isReady ? (
-                      <CheckCircleOutlineIcon fontSize="small" />
-                    ) : (
-                      <ErrorOutlineIcon fontSize="small" />
-                    )
-                  }
-                  label={health?.ffmpeg.isReady ? t('settings.diagnostics.ready') : t('settings.diagnostics.unavailable')}
-                  color={health?.ffmpeg.isReady ? 'success' : 'error'}
-                  variant="outlined"
-                  sx={{ height: 22, fontSize: '0.75rem' }}
-                />
-              </Box>
-            </Card>
-
-            {/* JavaScript runtime used by yt-dlp for YouTube challenges */}
-            <Card variant="outlined" sx={{ p: 1.25 }}>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <Box>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    {t('engine.jsRuntimeLabel')}
-                  </Typography>
-                  {health?.jsRuntime?.version ? (
-                    <Typography variant="caption" color="text.secondary" component="div">
-                      {t('jsRuntime.currentVersion')} : {health.jsRuntime.kind ?? ''}{' '}
-                      {health.jsRuntime.version}
-                    </Typography>
-                  ) : (
-                    <Typography variant="caption" color="text.secondary" component="div">
-                      {t('engine.jsRuntimeMissing')}
-                    </Typography>
-                  )}
-                </Box>
-                <Stack direction="row" spacing={0.5} alignItems="center">
-                  {!health?.jsRuntime?.isReady && (
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      onClick={() => onOpenJsRuntimeSetup?.()}
-                      sx={{ textTransform: 'none', fontWeight: 600, fontSize: '0.75rem' }}
-                    >
-                      {t('engine.jsRuntimeSetupButton')}
-                    </Button>
-                  )}
-                  <Chip
-                    size="small"
-                    icon={
-                      health?.jsRuntime?.isReady ? (
-                        <CheckCircleOutlineIcon fontSize="small" />
-                      ) : (
-                        <ErrorOutlineIcon fontSize="small" />
-                      )
-                    }
-                    label={
-                      health?.jsRuntime?.isReady
-                        ? t('settings.diagnostics.ready')
-                        : t('settings.diagnostics.unavailable')
-                    }
-                    color={health?.jsRuntime?.isReady ? 'success' : 'warning'}
-                    variant="outlined"
-                    sx={{ height: 22, fontSize: '0.75rem' }}
-                  />
-                </Stack>
-              </Box>
-            </Card>
-          </Stack>
-        </Box>
-
-        {errorMessage && <Alert severity="error">{errorMessage}</Alert>}
-      </Stack>
-    </Drawer>
+          </div>
+        </SheetContent>
+      </Sheet>
+    </TooltipProvider>
   );
 };

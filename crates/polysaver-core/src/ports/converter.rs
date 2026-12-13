@@ -30,6 +30,7 @@ pub enum ConvertRequest {
     VideoMuxOrTranscode {
         video_input: PathBuf,
         audio_input: Option<PathBuf>,
+        subtitle_input: Option<PathBuf>,
         output_path: PathBuf,
         format: OutputFormat,
         duration_seconds: Option<u64>,

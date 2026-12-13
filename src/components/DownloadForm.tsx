@@ -2,23 +2,19 @@
 // Copyright (C) 2026 PolySaver contributors
 
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  Card,
-  CardContent,
-  TextField,
-  Button,
-  Box,
-  Chip,
-  CircularProgress,
-  Alert,
-  Stack,
-  InputAdornment,
-  Tooltip,
-} from '@mui/material';
-import BoltIcon from '@mui/icons-material/Bolt';
-import DownloadIcon from '@mui/icons-material/Download';
-import LinkIcon from '@mui/icons-material/Link';
+import { Download, Link2, Loader2, X, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { defaultIpcClient } from '../ipc/client';
 
 interface DownloadFormProps {
@@ -38,7 +34,7 @@ const DETECT_DEBOUNCE_MS = 500;
  * yt-dlp knows what an URL really resolves to.
  *
  * A listing is a `/playlist`, `/channel`, `/c/`, `/user/` or `/@handle` path, or a
- * bare `list=` parameter — which is a YouTube convention (elsewhere `list` is an
+ * bare `list=` parameter, which is a YouTube convention (elsewhere `list` is an
  * ordinary query parameter such as pagination). `watch?v=X&list=Y` is a single
  * video, because the backend strips the share parameter.
  */
@@ -184,144 +180,104 @@ export const DownloadForm: React.FC<DownloadFormProps> = ({
   const isDisabled = isProcessing || isFastDownloading;
 
   return (
-    <Card
-      elevation={0}
-      sx={{
-        p: { xs: 2, sm: 3 },
-        background: (theme) =>
-          theme.palette.mode === 'dark'
-            ? 'linear-gradient(145deg, #131b2e 0%, #0d1322 100%)'
-            : 'linear-gradient(145deg, #ffffff 0%, #f8fafc 100%)',
-        border: 1,
-        borderColor: 'divider',
-        boxShadow: (theme) =>
-          theme.palette.mode === 'dark'
-            ? '0 8px 32px 0 rgba(0, 0, 0, 0.37)'
-            : '0 8px 32px 0 rgba(0, 0, 0, 0.06)',
-      }}
-    >
-      <CardContent sx={{ p: '0 !important' }}>
-        <Stack spacing={2.5}>
-          {/* Streamlined URL Input */}
-          <TextField
-            fullWidth
-            variant="outlined"
-            placeholder={t('form.urlPlaceholder')}
-            value={url}
-            onChange={(e) => {
-              setUrl(e.target.value);
-              if (error) setError(null);
-            }}
-            disabled={isDisabled}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <LinkIcon color="action" />
-                </InputAdornment>
-              ),
-            }}
-            sx={{
-              '& .MuiOutlinedInput-root': {
-                bgcolor: (theme) =>
-                  theme.palette.mode === 'dark'
-                    ? 'rgba(0, 0, 0, 0.2)'
-                    : 'rgba(255, 255, 255, 0.8)',
-              },
-            }}
-          />
-
-          {/* Action Buttons: Fast (Green) & Guided (Blue) */}
-          <Box
-            sx={{
-              display: 'flex',
-              flexDirection: { xs: 'column', sm: 'row' },
-              gap: 2,
-              alignItems: { xs: 'stretch', sm: 'center' },
-              justifyContent: 'flex-end',
-            }}
-          >
-            {playlistMode && (
-              <Chip
-                label={t('form.playlistModeBadge')}
-                size="small"
-                color="primary"
-                variant="outlined"
-                sx={{ alignSelf: { xs: 'flex-start', sm: 'center' } }}
+    <TooltipProvider delayDuration={300}>
+      <Card className="rounded-2xl border border-border bg-gradient-to-br from-card to-background/80 p-4 sm:p-6 shadow-md">
+        <CardContent className="p-0">
+          <div className="flex flex-col gap-5">
+            {/* Streamlined URL Input */}
+            <div className="relative flex items-center">
+              <Link2 className="pointer-events-none absolute left-3.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                type="text"
+                placeholder={t('form.urlPlaceholder')}
+                value={url}
+                onChange={(e) => {
+                  setUrl(e.target.value);
+                  if (error) setError(null);
+                }}
+                disabled={isDisabled}
+                className="h-12 rounded-xl bg-background/80 pl-10 text-base dark:bg-black/20"
               />
+            </div>
+
+            {/* Action Buttons: Fast (Green) & Guided (Blue) */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 sm:gap-4">
+              {playlistMode && (
+                <Badge
+                  variant="outline"
+                  className="self-start sm:self-center border-primary/50 text-primary font-semibold"
+                >
+                  {t('form.playlistModeBadge')}
+                </Badge>
+              )}
+
+              {/* Fast Download (Green with Zap) */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex w-full sm:w-auto">
+                    <Button
+                      type="button"
+                      size="lg"
+                      onClick={handleFastDownload}
+                      disabled={isDisabled || !url.trim() || playlistMode}
+                      className="w-full sm:w-auto h-11 rounded-[10px] bg-emerald-600 px-6 text-[0.95rem] font-bold text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                    >
+                      {isFastDownloading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Zap className="h-4 w-4" />
+                      )}
+                      {t('form.quickDownloadButton')}
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {playlistMode ? t('form.playlistFastUnavailable') : t('form.quickDownloadTooltip')}
+                </TooltipContent>
+              </Tooltip>
+
+              {/* Guided Download (Blue with Download) */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex w-full sm:w-auto">
+                    <Button
+                      type="button"
+                      size="lg"
+                      onClick={handleGuidedDownload}
+                      disabled={isDisabled || !url.trim()}
+                      className="w-full sm:w-auto h-11 rounded-[10px] px-6 text-[0.95rem] font-bold"
+                    >
+                      {isProcessing && !isFastDownloading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Download className="h-4 w-4" />
+                      )}
+                      {t('form.downloadButton')}
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>{t('form.downloadTooltip')}</TooltipContent>
+              </Tooltip>
+            </div>
+
+            {error && (
+              <Alert variant="destructive" className="relative pr-10">
+                <AlertDescription>{error}</AlertDescription>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setError(null)}
+                  aria-label={t('common.close')}
+                  className="absolute top-2 right-2 h-6 w-6"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </Button>
+              </Alert>
             )}
-
-            {/* Fast Download (Green with Bolt) */}
-            <Tooltip
-              title={
-                playlistMode ? t('form.playlistFastUnavailable') : t('form.quickDownloadTooltip')
-              }
-            >
-              <span>
-                <Button
-                  variant="contained"
-                  color="success"
-                  size="large"
-                  onClick={handleFastDownload}
-                  disabled={isDisabled || !url.trim() || playlistMode}
-                  startIcon={
-                    isFastDownloading ? (
-                      <CircularProgress size={20} color="inherit" />
-                    ) : (
-                      <BoltIcon />
-                    )
-                  }
-                  sx={{
-                    width: { xs: '100%', sm: 'auto' },
-                    py: 1.5,
-                    px: 3,
-                    fontWeight: 700,
-                    fontSize: '0.95rem',
-                    borderRadius: '10px',
-                  }}
-                >
-                  {t('form.quickDownloadButton')}
-                </Button>
-              </span>
-            </Tooltip>
-
-            {/* Guided Download (Blue with Download) */}
-            <Tooltip title={t('form.downloadTooltip')}>
-              <span>
-                <Button
-                  variant="contained"
-                  color="primary"
-                  size="large"
-                  onClick={handleGuidedDownload}
-                  disabled={isDisabled || !url.trim()}
-                  startIcon={
-                    isProcessing && !isFastDownloading ? (
-                      <CircularProgress size={20} color="inherit" />
-                    ) : (
-                      <DownloadIcon />
-                    )
-                  }
-                  sx={{
-                    width: { xs: '100%', sm: 'auto' },
-                    py: 1.5,
-                    px: 3,
-                    fontWeight: 700,
-                    fontSize: '0.95rem',
-                    borderRadius: '10px',
-                  }}
-                >
-                  {t('form.downloadButton')}
-                </Button>
-              </span>
-            </Tooltip>
-          </Box>
-
-          {error && (
-            <Alert severity="error" onClose={() => setError(null)}>
-              {error}
-            </Alert>
-          )}
-        </Stack>
-      </CardContent>
-    </Card>
+          </div>
+        </CardContent>
+      </Card>
+    </TooltipProvider>
   );
 };

@@ -2,43 +2,24 @@
 // Copyright (C) 2026 PolySaver contributors
 
 import React from 'react';
-import { Paper, Box, Typography } from '@mui/material';
-import CloudDownloadOutlinedIcon from '@mui/icons-material/CloudDownloadOutlined';
+import { CloudDownload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Card } from '@/components/ui/card';
 
 export const EmptyQueue: React.FC = () => {
   const { t } = useTranslation();
 
   return (
-    <Paper
-      elevation={0}
-      sx={{
-        p: 6,
-        textAlign: 'center',
-        border: '1px dashed',
-        borderColor: 'divider',
-        borderRadius: 3,
-        bgcolor: 'background.paper',
-        mt: { xs: 2.5, sm: 3 },
-      }}
-    >
-      <Box
-        sx={{
-          display: 'inline-flex',
-          p: 2,
-          borderRadius: '50%',
-          bgcolor: 'action.hover',
-          mb: 2,
-        }}
-      >
-        <CloudDownloadOutlinedIcon sx={{ fontSize: 40, color: 'text.secondary' }} />
-      </Box>
-      <Typography variant="h6" fontWeight={600} gutterBottom>
+    <Card className="mt-5 sm:mt-6 flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card p-12 text-center shadow-none">
+      <div className="mb-4 inline-flex rounded-full bg-muted p-4">
+        <CloudDownload className="h-10 w-10 text-muted-foreground" />
+      </div>
+      <h3 className="mb-1 text-lg font-semibold text-foreground">
         {t('queue.emptyTitle')}
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 460, mx: 'auto' }}>
+      </h3>
+      <p className="mx-auto max-w-[460px] text-sm text-muted-foreground">
         {t('queue.emptySubtitle')}
-      </Typography>
-    </Paper>
+      </p>
+    </Card>
   );
 };

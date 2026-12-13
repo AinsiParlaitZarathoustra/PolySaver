@@ -134,6 +134,7 @@ pub struct DownloadJob {
     target_dir: Option<PathBuf>,
     retry_count: u8,
     playlist: Option<PlaylistMembership>,
+    subtitle_language: Option<String>,
 }
 
 impl DownloadJob {
@@ -156,7 +157,17 @@ impl DownloadJob {
             target_dir: None,
             retry_count: 0,
             playlist: None,
+            subtitle_language: None,
         }
+    }
+
+    #[must_use]
+    pub fn subtitle_language(&self) -> Option<&str> {
+        self.subtitle_language.as_deref()
+    }
+
+    pub fn set_subtitle_language(&mut self, language: Option<String>) {
+        self.subtitle_language = language;
     }
 
     /// Read-only accessors

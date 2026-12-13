@@ -10,8 +10,8 @@ TARGET_BIN_DIR="${ROOT_DIR}/src-tauri/resources/bin"
 
 # Pinned exact versions (yt-dlp version is centralized in ytdlp-version.txt)
 YTDLP_VERSION="$(tr -d '[:space:]' < "${ROOT_DIR}/ytdlp-version.txt")"
-FFMPEG_VERSION="9.0.1"          # macOS: built from the source tarball
-FFMPEG_BTBN_VERSION="9.0.2"     # Windows/Linux: newest BtbN 9.0 autobuild
+FFMPEG_VERSION="9.1"            # macOS: built from the source tarball
+FFMPEG_BTBN_VERSION="9.1"       # Windows/Linux: newest BtbN 9.1 autobuild
 
 # Target platform selection (default: auto-detect)
 PLATFORM="${1:-auto}"
@@ -101,7 +101,7 @@ verify_hash() {
 case "${PLATFORM}" in
     macos-aarch64|macos-x86_64)
         YTDLP_URL="https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_VERSION}/yt-dlp_macos"
-        YTDLP_SHA256="0f922c15ccc0b83eefa1c8bc9104e434318c4bf16e408e1ee93b7745a6efe0aa"
+        YTDLP_SHA256="1f5896e8d8f6a29c97ce1b9831923284cbe852d086a52b9d7286065e5bbed619"
         FFMPEG_BIN_SHA256="5c2f76b122c6c5bfae448d3fe1aa3ce9f272952d3ec574e079594fa161101935"
         FFPROBE_BIN_SHA256="d4d3cbd541eac6c005bdb60decd4ee1a7a7d68df9eb5c0daab9da5e6fb1c6360"
 
@@ -119,9 +119,9 @@ case "${PLATFORM}" in
         # Check local prebuilt or build
         CACHE_PREFIX="/tmp/polysaver_${PLATFORM}"
         if [ -f "${CACHE_PREFIX}_ffmpeg" ] && [ -f "${CACHE_PREFIX}_ffprobe" ] && \
-           "${CACHE_PREFIX}_ffmpeg" -version 2>&1 | grep -q "9.0.1" && \
-           "${CACHE_PREFIX}_ffprobe" -version 2>&1 | grep -q "9.0.1"; then
-            echo "[SKIP] Using cached static FFmpeg & FFprobe 9.0.1 for ${PLATFORM}..."
+           "${CACHE_PREFIX}_ffmpeg" -version 2>&1 | grep -q "${FFMPEG_VERSION}" && \
+           "${CACHE_PREFIX}_ffprobe" -version 2>&1 | grep -q "${FFMPEG_VERSION}"; then
+            echo "[SKIP] Using cached static FFmpeg & FFprobe ${FFMPEG_VERSION} for ${PLATFORM}..."
             cp "${CACHE_PREFIX}_ffmpeg" "${FFMPEG_TARGET}"
             cp "${CACHE_PREFIX}_ffprobe" "${FFPROBE_TARGET}"
         else
@@ -137,8 +137,8 @@ case "${PLATFORM}" in
             LAME_VERSION="3.100"
             LAME_SOURCE_URL="https://downloads.sourceforge.net/project/lame/lame/${LAME_VERSION}/lame-${LAME_VERSION}.tar.gz"
             LAME_SOURCE_SHA256="ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e"
-            FFMPEG_SOURCE_URL="https://ffmpeg.org/releases/ffmpeg-9.0.1.tar.xz"
-            FFMPEG_SOURCE_SHA256="cf38e0e28c7e5605942c4a77755349b0145804a397af37eb1fb4c77cb237f635"
+            FFMPEG_SOURCE_URL="https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz"
+            FFMPEG_SOURCE_SHA256="1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433"
 
             DAV1D_BUILD_DIR="${BUILD_TMP}/dav1d"
             mkdir -p "${DAV1D_BUILD_DIR}"
@@ -247,12 +247,12 @@ EOF
 
     windows-x64)
         YTDLP_URL="https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_VERSION}/yt-dlp.exe"
-        YTDLP_SHA256="f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d6d177a7d"
+        YTDLP_SHA256="4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6"
         # Pinned upstream autobuild. BtbN prunes old tags, so a pinned tag can
         # disappear: when this URL 404s, pick the newest autobuild-* tag and refresh
         # both the filename and the hash from that release's checksums.sha256.
-        FFMPEG_ZIP_URL="https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/ffmpeg-n9.0.2-39-g7adfbe40dc-win64-gpl-9.0.zip"
-        FFMPEG_ZIP_SHA256="693f3e224bc184b40524a62ca47526cfebaf2504414021b92fe75f677ad868b9"
+        FFMPEG_ZIP_URL="https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-12-02-15-56/ffmpeg-n9.1-7-gb19b76de55-win64-gpl-9.1.zip"
+        FFMPEG_ZIP_SHA256="55d94aedd8f23505e27cd1bb91644fa21f6efdfeee0e087b424543e1420cb7cf"
 
         # 1. yt-dlp.exe
         echo "[DOWNLOADING] yt-dlp.exe ${YTDLP_VERSION} for Windows x64..."
@@ -279,12 +279,12 @@ EOF
 
     linux-x64)
         YTDLP_URL="https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_VERSION}/yt-dlp_linux"
-        YTDLP_SHA256="767ba9dce7052aa196f8b12652f433d76de128ba168966fa84b6394d5e6c6795"
+        YTDLP_SHA256="57fb976d662123be366065e364f0f4a8924007c2988c7b1ca3b309201333cc7a"
         # Pinned upstream autobuild. BtbN prunes old tags, so a pinned tag can
         # disappear: when this URL 404s, pick the newest autobuild-* tag and refresh
         # both the filename and the hash from that release's checksums.sha256.
-        FFMPEG_TAR_URL="https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/ffmpeg-n9.0.2-39-g7adfbe40dc-linux64-gpl-9.0.tar.xz"
-        FFMPEG_TAR_SHA256="73e29a56974ae5a651133a04584c7483b21afe941e17dc91d79814a758b608d3"
+        FFMPEG_TAR_URL="https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-12-02-15-56/ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-9.1.tar.xz"
+        FFMPEG_TAR_SHA256="900dc7b96a32cc496324da075a03a99bb01fb59853a014e8d5ed7165cd064659"
 
         # 1. yt-dlp
         echo "[DOWNLOADING] yt-dlp ${YTDLP_VERSION} for Linux x64..."

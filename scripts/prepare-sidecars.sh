@@ -267,7 +267,13 @@ EOF
         download "${FFMPEG_ZIP_URL}" "${FFMPEG_ZIP}"
         verify_hash "${FFMPEG_ZIP}" "${FFMPEG_ZIP_SHA256}"
 
-        unzip -q "${FFMPEG_ZIP}" -d "${TEMP_DIR}"
+        if command -v unzip >/dev/null 2>&1; then
+            unzip -q "${FFMPEG_ZIP}" -d "${TEMP_DIR}"
+        elif command -v 7z >/dev/null 2>&1; then
+            7z x -y -o"${TEMP_DIR}" "${FFMPEG_ZIP}" >/dev/null
+        else
+            tar -xf "${FFMPEG_ZIP}" -C "${TEMP_DIR}"
+        fi
         EXTRACTED_BIN_DIR="$(find "${TEMP_DIR}" -type d -name "bin" | head -n 1)"
         FFMPEG_TARGET="${TARGET_BIN_DIR}/ffmpeg.exe"
         FFPROBE_TARGET="${TARGET_BIN_DIR}/ffprobe.exe"

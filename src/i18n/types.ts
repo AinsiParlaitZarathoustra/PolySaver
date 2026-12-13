@@ -144,6 +144,11 @@ export interface TranslationSchema {
       ready: string;
       unavailable: string;
     };
+    notifications: {
+      enabledTooltip: string;
+      disabledTooltip: string;
+      toggleAria: string;
+    };
   };
   help: {
     title: string;
@@ -178,6 +183,10 @@ export interface TranslationSchema {
       updateInstalled: string;
       error: string;
     };
+  };
+  notifications: {
+    succeeded: string;
+    failed: string;
   };
   errors: Record<DownloadErrorCode, string> & {
     UNKNOWN_ERROR: string;

@@ -133,19 +133,23 @@ export const fr: LocaleResource = {
       label: 'Format et qualité par défaut',
     },
     cookies: {
-      label: 'Cookies du navigateur',
+      label: 'Cookies',
       none: 'Aucun',
-      helperText:
-        'Utilise les cookies du navigateur pour les vidéos restreintes. PolySaver ne lit ni ne conserve aucun cookie : seul le nom du navigateur est enregistré.',
+      helperText: 'Vidéos restreintes uniquement (seul le nom du navigateur est enregistré).',
       firefoxHint: 'Firefox ne demande aucune autorisation particulière.',
       chromiumHint:
         'Chrome, Edge, Brave et Vivaldi peuvent demander votre mot de passe de trousseau (macOS).',
       safariHint: 'Safari nécessite l’accès complet au disque pour lire ses cookies.',
     },
     diagnostics: {
-      label: 'Diagnostic des moteurs',
-      ready: 'Opérationnel',
+      label: 'Moteurs',
+      ready: 'Prêt',
       unavailable: 'Indisponible',
+    },
+    notifications: {
+      enabledTooltip: 'Notifications activées',
+      disabledTooltip: 'Notifications désactivées',
+      toggleAria: 'Activer ou désactiver les notifications',
     },
   },
   help: {
@@ -182,6 +186,10 @@ export const fr: LocaleResource = {
       error: 'Impossible de vérifier les mises à jour.',
     },
   },
+  notifications: {
+    succeeded: 'Le téléchargement a réussi',
+    failed: 'Le téléchargement a échoué',
+  },
   errors: {
     YTDLP_NOT_FOUND: 'Le binaire yt-dlp est introuvable dans l’application.',
     YTDLP_START_FAILED: 'Impossible de lancer le processus yt-dlp.',
@@ -215,10 +223,10 @@ export const fr: LocaleResource = {
     channelStable: 'Stable',
     channelNightly: 'Nightly',
     channelHelp: 'Canal recommandé en cas de panne.',
-    rollbackButton: 'Revenir à la version précédente',
+    rollbackButton: 'Version précédente',
     rollbackFailed: 'Échec du retour à la version précédente',
     diagnosticsFailed: 'Impossible de lire l’état des moteurs',
-    jsRuntimeLabel: 'Runtime JavaScript',
+    jsRuntimeLabel: 'Runtime JS',
     jsRuntimeMissing: 'Non installé',
     jsRuntimeSetupButton: 'Installer',
   },

@@ -133,19 +133,23 @@ export const en: LocaleResource = {
       label: 'Default format and quality',
     },
     cookies: {
-      label: 'Browser cookies',
+      label: 'Cookies',
       none: 'None',
-      helperText:
-        'Uses the browser cookie database for restricted videos. PolySaver never reads or stores any cookie: only the browser name is saved.',
+      helperText: 'For restricted videos only (only the browser name is saved).',
       firefoxHint: 'Firefox requires no special permission.',
       chromiumHint:
         'Chrome, Edge, Brave and Vivaldi may prompt for your Keychain password (macOS).',
       safariHint: 'Safari requires Full Disk Access to read its cookies.',
     },
     diagnostics: {
-      label: 'Engine Diagnostics',
-      ready: 'Operational',
+      label: 'Engines',
+      ready: 'Ready',
       unavailable: 'Unavailable',
+    },
+    notifications: {
+      enabledTooltip: 'Notifications enabled',
+      disabledTooltip: 'Notifications disabled',
+      toggleAria: 'Toggle notifications',
     },
   },
   help: {
@@ -182,6 +186,10 @@ export const en: LocaleResource = {
       error: 'Unable to check for updates.',
     },
   },
+  notifications: {
+    succeeded: 'Download succeeded',
+    failed: 'Download failed',
+  },
   errors: {
     YTDLP_NOT_FOUND: 'The yt-dlp binary was not found in the application bundle.',
     YTDLP_START_FAILED: 'Failed to launch the yt-dlp process.',
@@ -215,10 +223,10 @@ export const en: LocaleResource = {
     channelStable: 'Stable',
     channelNightly: 'Nightly',
     channelHelp: 'Recommended channel in case of an outage.',
-    rollbackButton: 'Revert to previous version',
+    rollbackButton: 'Previous version',
     rollbackFailed: 'Failed to revert to the previous version',
     diagnosticsFailed: 'Could not read engine status',
-    jsRuntimeLabel: 'JavaScript runtime',
+    jsRuntimeLabel: 'JS runtime',
     jsRuntimeMissing: 'Not installed',
     jsRuntimeSetupButton: 'Install',
   },

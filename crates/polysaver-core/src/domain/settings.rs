@@ -70,6 +70,10 @@ impl CookiesBrowser {
     }
 }
 
+const fn default_notifications_enabled() -> bool {
+    true
+}
+
 /// Canonical application settings.
 /// Enforces invariants: non-empty, absolute download directory.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -80,6 +84,7 @@ pub struct AppSettings {
     language: Language,
     cookies_from_browser: Option<CookiesBrowser>,
     engine_channel: EngineChannel,
+    notifications_enabled: bool,
 }
 
 impl AppSettings {
@@ -126,7 +131,15 @@ impl AppSettings {
             language,
             cookies_from_browser: None,
             engine_channel: EngineChannel::default(),
+            notifications_enabled: true,
         })
+    }
+
+    /// Sets whether desktop OS notifications are enabled.
+    #[must_use]
+    pub fn with_notifications_enabled(mut self, enabled: bool) -> Self {
+        self.notifications_enabled = enabled;
+        self
     }
 
     /// Sets the browser used for cookie extraction (validated closed enum).
@@ -187,6 +200,12 @@ impl AppSettings {
     pub const fn engine_channel(&self) -> EngineChannel {
         self.engine_channel
     }
+
+    /// Whether desktop notifications are enabled (true by default).
+    #[must_use]
+    pub const fn notifications_enabled(&self) -> bool {
+        self.notifications_enabled
+    }
 }
 
 /// Raw DTO for untrusted deserialization.
@@ -205,6 +224,8 @@ pub struct AppSettingsDto {
     pub cookies_from_browser: Option<CookiesBrowser>,
     #[serde(default)]
     pub engine_channel: EngineChannel,
+    #[serde(default = "default_notifications_enabled")]
+    pub notifications_enabled: bool,
     /// Schema version of the persisted document; 0 means "written before versioning".
     #[serde(default)]
     pub schema_version: u32,
@@ -219,6 +240,7 @@ impl From<&AppSettings> for AppSettingsDto {
             language: settings.language(),
             cookies_from_browser: settings.cookies_from_browser(),
             engine_channel: settings.engine_channel(),
+            notifications_enabled: settings.notifications_enabled(),
             schema_version: SETTINGS_SCHEMA_VERSION,
         }
     }
@@ -232,7 +254,8 @@ impl TryFrom<AppSettingsDto> for AppSettings {
         Ok(
             Self::new(dto.download_directory, dto.theme_mode, preset, dto.language)?
                 .with_cookies_from_browser(dto.cookies_from_browser)
-                .with_engine_channel(dto.engine_channel),
+                .with_engine_channel(dto.engine_channel)
+                .with_notifications_enabled(dto.notifications_enabled),
         )
     }
 }

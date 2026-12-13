@@ -17,6 +17,8 @@
     "opener:allow-open-path",
     "opener:allow-reveal-item-in-dir",
     "updater:default",
-    "process:default"
+    "process:default",
+    "window-state:default",
+    "notification:default"
   ]
 }

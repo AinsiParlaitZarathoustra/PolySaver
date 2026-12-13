@@ -36,6 +36,7 @@ import {
   onDownloadWarning,
 } from '../ipc/events';
 import { useAutosaveSettings } from '../features/settings/useAutosaveSettings';
+import { notifyDownloadOutcome } from '../utils/notifications';
 
 /**
  * Localized failure message for a job: the i18n key for its error code when it
@@ -114,6 +115,34 @@ export const App: React.FC = () => {
     applyThemeClass(activeThemeMode);
   }, [activeThemeMode]);
 
+  // Disable browser-style webview reload shortcuts (F5, Ctrl/Cmd+R) and the
+  // default webview context menu (which exposes "Reload") outside text inputs.
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r')) {
+        e.preventDefault();
+      }
+    };
+    const handleContextMenu = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('contextmenu', handleContextMenu);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('contextmenu', handleContextMenu);
+    };
+  }, []);
+
   // Auto-dismiss primary toast
   useEffect(() => {
     if (!toastMessage) return;
@@ -132,6 +161,68 @@ export const App: React.FC = () => {
   useEffect(() => {
     tRef.current = t;
   }, [t]);
+
+  const notificationsEnabledRef = useRef<boolean>(settings.notificationsEnabled ?? true);
+  useEffect(() => {
+    notificationsEnabledRef.current = settings.notificationsEnabled ?? true;
+  }, [settings.notificationsEnabled]);
+
+  // Tracks playlist batch completion so a playlist emits a single summary
+  // notification when its last video finishes instead of spamming per item.
+  const playlistNotificationsRef = useRef<
+    Map<
+      string,
+      {
+        title: string;
+        total: number;
+        completed: Set<string>;
+        failed: Set<string>;
+        canceled: Set<string>;
+        notified: boolean;
+      }
+    >
+  >(new Map());
+
+  const recordPlaylistOutcome = useCallback(
+    (job: DownloadJobDto, outcome: 'completed' | 'failed' | 'canceled') => {
+      const playlist = job.playlist;
+      if (!playlist) return false;
+
+      let tracker = playlistNotificationsRef.current.get(playlist.id);
+      if (!tracker) {
+        tracker = {
+          title: playlist.title,
+          total: playlist.total,
+          completed: new Set(),
+          failed: new Set(),
+          canceled: new Set(),
+          notified: false,
+        };
+        playlistNotificationsRef.current.set(playlist.id, tracker);
+      }
+
+      tracker[outcome].add(job.id);
+      const finishedCount =
+        tracker.completed.size + tracker.failed.size + tracker.canceled.size;
+
+      if (finishedCount >= tracker.total && !tracker.notified) {
+        tracker.notified = true;
+        if (tracker.completed.size > 0 || tracker.failed.size > 0) {
+          const body =
+            tracker.failed.size > 0
+              ? tRef.current('notifications.failed')
+              : tRef.current('notifications.succeeded');
+          void notifyDownloadOutcome(
+            tracker.title,
+            body,
+            notificationsEnabledRef.current,
+          );
+        }
+      }
+      return true;
+    },
+    [],
+  );
 
   // Load initial download jobs and history, and subscribe to real-time events once on mount
   useEffect(() => {
@@ -215,6 +306,14 @@ export const App: React.FC = () => {
 
         setToastSeverity('success');
         setToastMessage(`${tRef.current('queue.status.completed')}: ${job.title || job.url}`);
+
+        if (!recordPlaylistOutcome(job, 'completed')) {
+          void notifyDownloadOutcome(
+            job.title || job.url,
+            tRef.current('notifications.succeeded'),
+            notificationsEnabledRef.current,
+          );
+        }
       });
       if (isMounted) unlistenList.push(uCompleted); else uCompleted();
 
@@ -229,6 +328,14 @@ export const App: React.FC = () => {
         setToastMessage(
           `${tRef.current('queue.status.failed')}: ${formatJobError(job, asLookup(tRef.current))}`,
         );
+
+        if (!recordPlaylistOutcome(job, 'failed')) {
+          void notifyDownloadOutcome(
+            job.title || job.url,
+            tRef.current('notifications.failed'),
+            notificationsEnabledRef.current,
+          );
+        }
       });
       if (isMounted) unlistenList.push(uFailed); else uFailed();
 
@@ -239,6 +346,7 @@ export const App: React.FC = () => {
             ? prev.map((j) => (j.id === job.id ? job : j))
             : [job, ...prev],
         );
+        recordPlaylistOutcome(job, 'canceled');
       });
       if (isMounted) unlistenList.push(uCanceled); else uCanceled();
 
@@ -257,7 +365,7 @@ export const App: React.FC = () => {
         unlisten();
       }
     };
-  }, []);
+  }, [recordPlaylistOutcome]);
 
   // Silent check on startup: an available update only shows the green button in the header.
   useEffect(() => {

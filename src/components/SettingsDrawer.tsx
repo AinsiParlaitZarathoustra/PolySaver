@@ -5,6 +5,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   AlertCircle,
   ArrowUpCircle,
+  Bell,
+  BellOff,
   CheckCircle2,
   FolderOpen,
   Laptop,
@@ -73,6 +75,13 @@ interface SettingsDrawerProps {
 }
 
 const COOKIES_NONE_VALUE = '__none__';
+
+/** Extracts a concise version token from `ffmpeg -version` (e.g. "8.1.1" or "9.1"). */
+function formatFfmpegVersion(raw?: string): string | null {
+  if (!raw) return null;
+  const match = raw.match(/\b(?:n)?(\d+\.\d+(?:\.\d+)?)\b/);
+  return match ? `v${match[1]}` : raw.split(' ').slice(0, 3).join(' ');
+}
 
 export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   open,
@@ -314,6 +323,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   };
 
   const activeLanguage = settings.language ?? (i18n.language === 'en' ? 'en' : 'fr');
+  const notificationsEnabled = settings.notificationsEnabled ?? true;
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -329,19 +339,51 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           className="flex w-full flex-col gap-0 p-6 sm:max-w-[420px]"
           aria-describedby={undefined}
         >
-          {/* Header with Title & Close */}
+          {/* Header with Title, Notification Bell Toggle & Close */}
           <SheetHeader className="flex flex-row items-center justify-between space-y-0 p-0 pb-4">
             <SheetTitle className="text-lg font-bold">{t('settings.title')}</SheetTitle>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={onClose}
-              aria-label={t('settings.closeAria')}
-              className="h-8 w-8 text-muted-foreground"
-            >
-              <X className="h-4 w-4" />
-            </Button>
+            <div className="flex items-center gap-1">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() =>
+                      onUpdateSettings(
+                        { notificationsEnabled: !notificationsEnabled },
+                        true,
+                      )
+                    }
+                    aria-label={t('settings.notifications.toggleAria')}
+                    aria-pressed={notificationsEnabled}
+                    className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                  >
+                    {notificationsEnabled ? (
+                      <Bell className="h-4 w-4" />
+                    ) : (
+                      <BellOff className="h-4 w-4" />
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {notificationsEnabled
+                    ? t('settings.notifications.enabledTooltip')
+                    : t('settings.notifications.disabledTooltip')}
+                </TooltipContent>
+              </Tooltip>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={onClose}
+                aria-label={t('settings.closeAria')}
+                className="h-8 w-8 text-muted-foreground"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
           </SheetHeader>
 
           <Separator className="mb-5" />
@@ -641,24 +683,26 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 {/* yt-dlp card */}
                 <Card className="rounded-xl border border-border p-3 shadow-none">
                   <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <div className="text-sm font-semibold text-foreground">yt-dlp</div>
-                      {health?.ytdlp.version && (
-                        <div className="text-xs text-muted-foreground">
-                          {t('engine.currentVersion')} : v{health.ytdlp.version}
-                        </div>
-                      )}
-                      {engineStatus?.latestVersion && (
-                        <div className="text-xs text-muted-foreground">
-                          {t('engine.latestVersion')} : v{engineStatus.latestVersion}
-                        </div>
-                      )}
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-sm font-semibold text-foreground">yt-dlp</span>
+                        {health?.ytdlp.version && (
+                          <span className="truncate text-xs text-muted-foreground">
+                            v{health.ytdlp.version}
+                            {engineStatus?.outdated &&
+                            engineStatus.latestVersion &&
+                            engineStatus.latestVersion !== health.ytdlp.version
+                              ? ` → v${engineStatus.latestVersion}`
+                              : ''}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       {engineStatus?.outdated && (
                         <Badge
                           variant="outline"
-                          className="border-amber-500/60 text-xs text-amber-600 dark:text-amber-400"
+                          className="shrink-0 border-amber-500/60 text-xs text-amber-600 dark:text-amber-400"
                         >
                           {t('engine.outdatedTitle')}
                         </Badge>
@@ -667,8 +711,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         variant="outline"
                         className={
                           health?.ytdlp.isReady
-                            ? 'gap-1 border-emerald-500/60 text-xs text-emerald-600 dark:text-emerald-400'
-                            : 'gap-1 border-destructive/60 text-xs text-destructive'
+                            ? 'shrink-0 gap-1 border-emerald-500/60 text-xs text-emerald-600 dark:text-emerald-400'
+                            : 'shrink-0 gap-1 border-destructive/60 text-xs text-destructive'
                         }
                       >
                         {health?.ytdlp.isReady ? (
@@ -704,15 +748,18 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   )}
 
                   {/* Release channel selector */}
-                  <div className="mt-3 space-y-1.5">
-                    <Label htmlFor="engine-channel-select" className="text-xs text-muted-foreground">
+                  <div className="mt-2.5 flex items-center justify-between gap-3">
+                    <Label
+                      htmlFor="engine-channel-select"
+                      className="shrink-0 text-xs text-muted-foreground"
+                    >
                       {t('engine.channelLabel')}
                     </Label>
                     <Select
                       value={settings.engineChannel ?? 'stable'}
                       onValueChange={(v) => handleEngineChannelChange(v as EngineChannel)}
                     >
-                      <SelectTrigger id="engine-channel-select" className="w-full">
+                      <SelectTrigger id="engine-channel-select" className="h-8 w-[150px] text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -720,9 +767,6 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         <SelectItem value="nightly">{t('engine.channelNightly')}</SelectItem>
                       </SelectContent>
                     </Select>
-                    <p className="text-[0.7rem] leading-snug text-muted-foreground">
-                      {t('engine.channelHelp')}
-                    </p>
                   </div>
 
                   {engineStatus?.canRollback && (
@@ -733,7 +777,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         size="sm"
                         onClick={handleRollbackEngine}
                         disabled={isUpdatingEngine || isRollingBackEngine}
-                        className="w-full text-xs font-semibold"
+                        className="h-7 w-full text-xs font-semibold text-muted-foreground"
                       >
                         {t('engine.rollbackButton')}
                       </Button>
@@ -741,15 +785,15 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   )}
 
                   {engineUpdateDone && (
-                    <Alert className="relative mt-2 border-emerald-500/50 bg-emerald-500/10 pr-10 text-emerald-800 dark:text-emerald-200">
-                      <AlertDescription>{t('engine.upToDate')}</AlertDescription>
+                    <Alert className="relative mt-2 border-emerald-500/50 bg-emerald-500/10 py-2 pr-9 text-emerald-800 dark:text-emerald-200">
+                      <AlertDescription className="text-xs">{t('engine.upToDate')}</AlertDescription>
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon"
                         onClick={() => setEngineUpdateDone(false)}
                         aria-label={t('common.close')}
-                        className="absolute top-2 right-2 h-6 w-6"
+                        className="absolute top-1.5 right-1.5 h-6 w-6"
                       >
                         <X className="h-3.5 w-3.5" />
                       </Button>
@@ -757,15 +801,15 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   )}
 
                   {engineUpdateError && (
-                    <Alert variant="destructive" className="relative mt-2 pr-10">
-                      <AlertDescription>{engineUpdateError}</AlertDescription>
+                    <Alert variant="destructive" className="relative mt-2 py-2 pr-9">
+                      <AlertDescription className="text-xs">{engineUpdateError}</AlertDescription>
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon"
                         onClick={() => setEngineUpdateError(null)}
                         aria-label={t('common.close')}
-                        className="absolute top-2 right-2 h-6 w-6"
+                        className="absolute top-1.5 right-1.5 h-6 w-6"
                       >
                         <X className="h-3.5 w-3.5" />
                       </Button>
@@ -775,15 +819,18 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
                 {/* Cookie source */}
                 <Card className="rounded-xl border border-border p-3 shadow-none">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="cookies-browser-select" className="text-xs text-muted-foreground">
+                  <div className="flex items-center justify-between gap-3">
+                    <Label
+                      htmlFor="cookies-browser-select"
+                      className="shrink-0 text-xs font-medium text-foreground"
+                    >
                       {t('settings.cookies.label')}
                     </Label>
                     <Select
                       value={settings.cookiesFromBrowser ?? COOKIES_NONE_VALUE}
                       onValueChange={handleCookiesChange}
                     >
-                      <SelectTrigger id="cookies-browser-select" className="w-full">
+                      <SelectTrigger id="cookies-browser-select" className="h-8 w-[150px] text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -802,7 +849,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                       </SelectContent>
                     </Select>
                   </div>
-                  <p className="mt-2 text-[0.7rem] leading-snug text-muted-foreground">
+                  <p className="mt-1.5 text-[0.7rem] leading-snug text-muted-foreground">
                     {t('settings.cookies.helperText')}
                   </p>
                   {settings.cookiesFromBrowser === 'firefox' && (
@@ -828,20 +875,20 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 {/* FFmpeg */}
                 <Card className="rounded-xl border border-border p-3 shadow-none">
                   <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <div className="text-sm font-semibold text-foreground">FFmpeg</div>
+                    <div className="min-w-0 flex items-baseline gap-1.5">
+                      <span className="shrink-0 text-sm font-semibold text-foreground">FFmpeg</span>
                       {health?.ffmpeg.version && (
-                        <div className="text-xs text-muted-foreground">
-                          {health.ffmpeg.version.split(' ').slice(0, 3).join(' ')}
-                        </div>
+                        <span className="truncate text-xs text-muted-foreground">
+                          {formatFfmpegVersion(health.ffmpeg.version)}
+                        </span>
                       )}
                     </div>
                     <Badge
                       variant="outline"
                       className={
                         health?.ffmpeg.isReady
-                          ? 'gap-1 border-emerald-500/60 text-xs text-emerald-600 dark:text-emerald-400'
-                          : 'gap-1 border-destructive/60 text-xs text-destructive'
+                          ? 'shrink-0 gap-1 border-emerald-500/60 text-xs text-emerald-600 dark:text-emerald-400'
+                          : 'shrink-0 gap-1 border-destructive/60 text-xs text-destructive'
                       }
                     >
                       {health?.ffmpeg.isReady ? (
@@ -859,22 +906,21 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 {/* JavaScript runtime */}
                 <Card className="rounded-xl border border-border p-3 shadow-none">
                   <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <div className="text-sm font-semibold text-foreground">
+                    <div className="min-w-0 flex items-baseline gap-1.5">
+                      <span className="shrink-0 text-sm font-semibold text-foreground">
                         {t('engine.jsRuntimeLabel')}
-                      </div>
+                      </span>
                       {health?.jsRuntime?.version ? (
-                        <div className="text-xs text-muted-foreground">
-                          {t('jsRuntime.currentVersion')} : {health.jsRuntime.kind ?? ''}{' '}
-                          {health.jsRuntime.version}
-                        </div>
+                        <span className="truncate text-xs text-muted-foreground">
+                          {health.jsRuntime.kind ?? ''} {health.jsRuntime.version}
+                        </span>
                       ) : (
-                        <div className="text-xs text-muted-foreground">
+                        <span className="truncate text-xs text-muted-foreground">
                           {t('engine.jsRuntimeMissing')}
-                        </div>
+                        </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       {!health?.jsRuntime?.isReady && (
                         <Button
                           type="button"
@@ -890,8 +936,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         variant="outline"
                         className={
                           health?.jsRuntime?.isReady
-                            ? 'gap-1 border-emerald-500/60 text-xs text-emerald-600 dark:text-emerald-400'
-                            : 'gap-1 border-amber-500/60 text-xs text-amber-600 dark:text-amber-400'
+                            ? 'shrink-0 gap-1 border-emerald-500/60 text-xs text-emerald-600 dark:text-emerald-400'
+                            : 'shrink-0 gap-1 border-amber-500/60 text-xs text-amber-600 dark:text-amber-400'
                         }
                       >
                         {health?.jsRuntime?.isReady ? (

@@ -578,6 +578,14 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
       { downloadDirectory: '/Users/alice/Movies/PolySaver' },
       true,
     );
+
+    // Notification bell toggle (enabled by default, clicking disables it)
+    const notifBtn = screen.getByRole('button', {
+      name: /activer ou désactiver les notifications/i,
+    });
+    expect(notifBtn).toHaveAttribute('aria-pressed', 'true');
+    await user.click(notifBtn);
+    expect(handleUpdateSettings).toHaveBeenCalledWith({ notificationsEnabled: false }, true);
   });
 
   // 10. EmptyQueue spacing check

@@ -103,6 +103,8 @@ export interface AppSettingsDto {
   cookiesFromBrowser?: CookiesBrowser;
   /** yt-dlp release channel; defaults to stable. */
   engineChannel?: EngineChannel;
+  /** Whether OS desktop notifications are enabled; defaults to true. */
+  notificationsEnabled?: boolean;
   /** Persisted schema version; written by the backend. */
   schemaVersion?: number;
 }

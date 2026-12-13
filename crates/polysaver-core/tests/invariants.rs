@@ -942,6 +942,7 @@ fn test_app_settings_dto_try_from() {
         language: Language::English,
         cookies_from_browser: None,
         engine_channel: polysaver_core::domain::EngineChannel::Stable,
+        notifications_enabled: true,
         schema_version: 1,
     };
 

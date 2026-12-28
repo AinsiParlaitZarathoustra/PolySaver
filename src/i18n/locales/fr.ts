@@ -56,6 +56,7 @@ export const fr: LocaleResource = {
     playlistNoSelection: 'Sélectionnez au moins une vidéo',
     subtitlesEnable: 'Activer les sous-titres',
     subtitlesLanguage: 'Langue des sous-titres',
+    chaptersEnable: 'Inclure les chapitres',
   },
   queue: {
     title: 'File de téléchargement',
@@ -132,6 +133,10 @@ export const fr: LocaleResource = {
     defaultPreset: {
       label: 'Format et qualité par défaut',
     },
+    chapters: {
+      label: 'Inclure les chapitres',
+      helperText: 'Intègre les chapitres lorsque le média en propose.',
+    },
     cookies: {
       label: 'Cookies',
       none: 'Aucun',
@@ -145,6 +150,7 @@ export const fr: LocaleResource = {
       label: 'Moteurs',
       ready: 'Prêt',
       unavailable: 'Indisponible',
+      checking: 'Vérification…',
     },
     notifications: {
       enabledTooltip: 'Notifications activées',
@@ -219,10 +225,6 @@ export const fr: LocaleResource = {
     upToDate: 'Le moteur est à jour',
     currentVersion: 'Version actuelle',
     latestVersion: 'Dernière version',
-    channelLabel: 'Canal',
-    channelStable: 'Stable',
-    channelNightly: 'Nightly',
-    channelHelp: 'Canal recommandé en cas de panne.',
     rollbackButton: 'Version précédente',
     rollbackFailed: 'Échec du retour à la version précédente',
     diagnosticsFailed: 'Impossible de lire l’état des moteurs',

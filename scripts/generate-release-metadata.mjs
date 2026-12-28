@@ -3,7 +3,7 @@
 
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 
@@ -178,6 +178,18 @@ function generateReleaseMetadata(releaseDirectoryArg, version, tag, repository) 
     },
   };
 
+  const stableAliases = [
+    [expectedFiles.macArmDmg, 'PolySaver_macOS_arm64.dmg'],
+    [expectedFiles.windowsExe, 'PolySaver_Windows_x64_Setup.exe'],
+    [expectedFiles.linuxDeb, 'PolySaver_Linux_x64.deb'],
+  ];
+
+  // Unversioned aliases let README links use `/releases/latest/download/...`
+  // without needing a bot commit on every release.
+  for (const [sourceName, aliasName] of stableAliases) {
+    copyFileSync(join(releaseDirectory, sourceName), join(releaseDirectory, aliasName));
+  }
+
   writeFileSync(join(releaseDirectory, 'latest.json'), JSON.stringify(manifest, null, 2) + '\n');
 
   const assetNames = readdirSync(releaseDirectory)
@@ -199,16 +211,16 @@ function generateReleaseMetadata(releaseDirectoryArg, version, tag, repository) 
     left.localeCompare(right),
   );
 
-  if (finalAssetNames.length !== 12) {
+  if (finalAssetNames.length !== 15) {
     throw new Error(
-      'Expected exactly 12 release assets, found ' +
+      'Expected exactly 15 release assets, found ' +
         finalAssetNames.length +
         ': ' +
         finalAssetNames.join(', '),
     );
   }
 
-  console.log('Validated five installers and generated latest.json plus SHA256SUMS.txt.');
+  console.log('Validated five installers, added stable aliases, and generated latest.json plus SHA256SUMS.txt.');
   console.log(finalAssetNames.join('\n'));
 }
 
@@ -265,10 +277,19 @@ function selfTest() {
 
     generateReleaseMetadata(directory, version, tag, repository);
 
-    // 1. Exactly the 12 expected assets are present.
+    // 1. Exactly the 15 expected assets (including 3 unversioned README aliases) are present.
     const produced = readdirSync(directory).sort();
-    if (produced.length !== 12) {
-      throw new Error('Self-test expected 12 assets, found ' + produced.length);
+    if (produced.length !== 15) {
+      throw new Error('Self-test expected 15 assets, found ' + produced.length);
+    }
+    for (const [alias, source] of [
+      ['PolySaver_macOS_arm64.dmg', 'PolySaver_' + version + '_macOS_arm64.dmg'],
+      ['PolySaver_Windows_x64_Setup.exe', 'PolySaver_' + version + '_Windows_x64_Setup.exe'],
+      ['PolySaver_Linux_x64.deb', 'PolySaver_' + version + '_Linux_x64.deb'],
+    ]) {
+      if (readFileSync(join(directory, alias)).compare(readFileSync(join(directory, source))) !== 0) {
+        throw new Error('Self-test alias mismatch: ' + alias);
+      }
     }
 
     // 2. The manifest carries the three platform keys with signatures as content.
@@ -296,12 +317,12 @@ function selfTest() {
       throw new Error('Self-test pub_date is not RFC 3339: ' + manifest.pub_date);
     }
 
-    // 3. SHA256SUMS.txt covers every asset except itself.
+    // 3. SHA256SUMS.txt covers every asset except itself (14 files).
     const checksumLines = readFileSync(join(directory, 'SHA256SUMS.txt'), 'utf8')
       .trim()
       .split('\n');
-    if (checksumLines.length !== 11) {
-      throw new Error('Self-test checksum list should hold 11 entries, found ' + checksumLines.length);
+    if (checksumLines.length !== 14) {
+      throw new Error('Self-test checksum list should hold 14 entries, found ' + checksumLines.length);
     }
     for (const line of checksumLines) {
       const [digest, name] = line.split('  ');

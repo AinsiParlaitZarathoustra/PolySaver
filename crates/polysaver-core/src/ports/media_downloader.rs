@@ -28,6 +28,8 @@ pub struct DownloadStreamRequest {
     pub cancellation_token: Option<tokio_util::sync::CancellationToken>,
     /// Optional subtitle language code to fetch alongside a single video.
     pub subtitle_language: Option<String>,
+    /// Whether to embed chapter markers when available.
+    pub embed_chapters: bool,
 }
 
 /// JavaScript runtime passed to yt-dlp as `--js-runtimes <name>:<path>`.

@@ -27,8 +27,8 @@ export type Language = 'fr' | 'en';
  */
 export const MAX_RETRY_ATTEMPTS = 3;
 
-/** yt-dlp release channel selectable in the engine diagnostics card. */
-export type EngineChannel = 'stable' | 'nightly';
+/** yt-dlp release channel (stable only). */
+export type EngineChannel = 'stable';
 
 /** Browser whose cookie database yt-dlp may read (closed list, no free-form value). */
 export type CookiesBrowser =
@@ -105,6 +105,8 @@ export interface AppSettingsDto {
   engineChannel?: EngineChannel;
   /** Whether OS desktop notifications are enabled; defaults to true. */
   notificationsEnabled?: boolean;
+  /** Whether media chapters should be embedded when available; defaults to false. */
+  embedChapters?: boolean;
   /** Persisted schema version; written by the backend. */
   schemaVersion?: number;
 }
@@ -162,6 +164,8 @@ export interface ProbeResult {
   availableVideoQualities: VideoQuality[];
   /** Available subtitle tracks for a single video; always empty for playlists. */
   availableSubtitles?: SubtitleTrack[];
+  /** Whether the probed single video exposes chapter markers. */
+  hasChapters?: boolean;
   /** `single` or `playlist`; absent on results produced before playlist support. */
   kind?: MediaKind;
   /** Always empty for a single item. */

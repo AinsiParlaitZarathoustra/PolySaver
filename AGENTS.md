@@ -26,6 +26,11 @@
 - Write documentation and release notes in 100% plain, direct, concise, accurate, accessible English.
 - Organize documentation into clear sections and keep technical jargon minimal.
 - Never use em dashes in documentation, changelog entries, or release notes.
+- Keep technical details in `CHANGELOG.md` and keep `README.md` accessible, short, and readable for everyday users.
+- For the `README.md` "What's new" section:
+  - Start with `## 🆕 Version x.y.z` and a short plain-language summary of what the release brings overall.
+  - Follow with a short, non-technical bullet list describing user-facing changes in plain language.
+  - Avoid excessive bolding (no bold lead-ins on every bullet) so it reads naturally.
 - Format GitHub release notes using the PolySaver release structure:
   - Title: `PolySaver <MAJOR.MINOR.PATCH>: <short user-friendly summary>`
   - Group changes into clear categories using **Emoji + category** headings (for example: `✨ A cleaner Windows experience`, `🎵 Playlists, reimagined`, `🎯 Smarter quality`, `🚀 Always up to date`, `🔧 Under the hood`).

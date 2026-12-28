@@ -29,6 +29,7 @@ const DEFAULT_SETTINGS: AppSettingsDto = {
   language: 'fr',
   cookiesFromBrowser: undefined,
   engineChannel: 'stable',
+  embedChapters: false,
 };
 
 export function useAutosaveSettings(

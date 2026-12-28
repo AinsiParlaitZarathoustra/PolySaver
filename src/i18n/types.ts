@@ -55,6 +55,7 @@ export interface TranslationSchema {
     playlistNoSelection: string;
     subtitlesEnable: string;
     subtitlesLanguage: string;
+    chaptersEnable: string;
   };
   queue: {
     title: string;
@@ -131,6 +132,10 @@ export interface TranslationSchema {
     defaultPreset: {
       label: string;
     };
+    chapters: {
+      label: string;
+      helperText: string;
+    };
     cookies: {
       label: string;
       none: string;
@@ -143,6 +148,7 @@ export interface TranslationSchema {
       label: string;
       ready: string;
       unavailable: string;
+      checking: string;
     };
     notifications: {
       enabledTooltip: string;
@@ -200,10 +206,6 @@ export interface TranslationSchema {
     upToDate: string;
     currentVersion: string;
     latestVersion: string;
-    channelLabel: string;
-    channelStable: string;
-    channelNightly: string;
-    channelHelp: string;
     rollbackButton: string;
     rollbackFailed: string;
     diagnosticsFailed: string;

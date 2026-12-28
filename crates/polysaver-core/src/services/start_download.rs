@@ -106,6 +106,7 @@ struct PipelineContext {
     cancel_token: CancellationToken,
     playlist: Option<PlaylistMembership>,
     subtitle_language: Option<String>,
+    embed_chapters: bool,
 }
 
 /// Immutable description of a job attempt, cloned into a fresh [`PipelineContext`]
@@ -127,6 +128,7 @@ struct AttemptSpec {
     cancel_token: CancellationToken,
     playlist: Option<PlaylistMembership>,
     subtitle_language: Option<String>,
+    embed_chapters: bool,
 }
 
 impl AttemptSpec {
@@ -147,6 +149,7 @@ impl AttemptSpec {
             cancel_token: self.cancel_token.clone(),
             playlist: self.playlist.clone(),
             subtitle_language: self.subtitle_language.clone(),
+            embed_chapters: self.embed_chapters,
         }
     }
 }
@@ -306,6 +309,27 @@ impl StartDownloadService {
         custom_output_dir: Option<PathBuf>,
         subtitle_language: Option<String>,
     ) -> Result<DownloadJob, CoreError> {
+        self.start_download_with_options(
+            raw_url,
+            requested_preset,
+            custom_output_dir,
+            subtitle_language,
+            None,
+        )
+        .await
+    }
+
+    /// Submits a single-video download request with optional subtitles and chapter embedding.
+    ///
+    /// When `embed_chapters` is `None`, the persisted preference from `settings` is used.
+    pub async fn start_download_with_options(
+        &self,
+        raw_url: &str,
+        requested_preset: Option<DownloadPreset>,
+        custom_output_dir: Option<PathBuf>,
+        subtitle_language: Option<String>,
+        embed_chapters: Option<bool>,
+    ) -> Result<DownloadJob, CoreError> {
         let url = MediaUrl::parse(raw_url)?;
         if self.is_engine_confirmed_playlist(&url).await {
             return Err(CoreError::InvalidState(
@@ -319,6 +343,7 @@ impl StartDownloadService {
         let preset = requested_preset.unwrap_or_else(|| settings.default_preset());
         let mut job = DownloadJob::new(url, preset);
         job.set_target_dir(target_dir.clone());
+        job.set_embed_chapters(embed_chapters.unwrap_or_else(|| settings.embed_chapters()));
         if preset.format().is_video() {
             job.set_subtitle_language(validated_subtitle);
         }
@@ -340,6 +365,25 @@ impl StartDownloadService {
         requested_preset: Option<DownloadPreset>,
         custom_output_dir: Option<PathBuf>,
     ) -> Result<Vec<DownloadJob>, CoreError> {
+        self.start_download_batch_with_options(
+            items,
+            playlist_title,
+            requested_preset,
+            custom_output_dir,
+            None,
+        )
+        .await
+    }
+
+    /// Queues one job per selected playlist entry with an optional chapter-embedding override.
+    pub async fn start_download_batch_with_options(
+        &self,
+        items: Vec<PlaylistItemRequest>,
+        playlist_title: &str,
+        requested_preset: Option<DownloadPreset>,
+        custom_output_dir: Option<PathBuf>,
+        embed_chapters: Option<bool>,
+    ) -> Result<Vec<DownloadJob>, CoreError> {
         if items.is_empty() {
             return Err(CoreError::InvalidSettings(
                 "Aucune vidéo sélectionnée.".to_string(),
@@ -354,6 +398,7 @@ impl StartDownloadService {
 
         let settings = self.settings_repo.load().await?;
         let preset = requested_preset.unwrap_or_else(|| settings.default_preset());
+        let should_embed_chapters = embed_chapters.unwrap_or_else(|| settings.embed_chapters());
         let title = match playlist_title.trim() {
             "" => "Playlist",
             trimmed => trimmed,
@@ -369,6 +414,7 @@ impl StartDownloadService {
         for item in items {
             let mut job = DownloadJob::new(item.url, preset);
             job.set_target_dir(target_dir.clone());
+            job.set_embed_chapters(should_embed_chapters);
             job.set_playlist(PlaylistMembership {
                 group_id,
                 title: title.to_string(),
@@ -387,7 +433,7 @@ impl StartDownloadService {
     /// "terminal jobs never mutate" invariant is preserved and no `Failed -> Queued`
     /// transition is added to the domain.
     pub async fn retry_download(&self, job_id: DownloadId) -> Result<DownloadJob, CoreError> {
-        let (url, preset, stored_target_dir, playlist, subtitle_language) = {
+        let (url, preset, stored_target_dir, playlist, subtitle_language, embed_chapters) = {
             let lock = self.active_jobs.lock().await;
             let job = lock.get(&job_id).ok_or(CoreError::JobNotFound(job_id))?;
             if job.status() != DownloadStatus::Failed {
@@ -402,6 +448,7 @@ impl StartDownloadService {
                 job.target_dir().map(PathBuf::from),
                 job.playlist().cloned(),
                 job.subtitle_language().map(String::from),
+                job.embed_chapters(),
             )
         };
 
@@ -429,6 +476,7 @@ impl StartDownloadService {
             job.set_playlist(playlist);
         }
         job.set_subtitle_language(subtitle_language);
+        job.set_embed_chapters(embed_chapters);
 
         Ok(self.enqueue_and_spawn(job, target_dir).await)
     }
@@ -470,6 +518,7 @@ impl StartDownloadService {
             cancel_token: cancel_token.clone(),
             playlist: job.playlist().cloned(),
             subtitle_language: job.subtitle_language().map(String::from),
+            embed_chapters: job.embed_chapters(),
         };
 
         let limiter = self.limiter.clone();
@@ -954,6 +1003,7 @@ impl StartDownloadService {
                     temp_dir: job_temp_dir.clone(),
                     cancellation_token: Some(ctx.cancel_token.clone()),
                     subtitle_language: ctx.subtitle_language.clone(),
+                    embed_chapters: ctx.embed_chapters,
                 },
                 progress_callback,
             )

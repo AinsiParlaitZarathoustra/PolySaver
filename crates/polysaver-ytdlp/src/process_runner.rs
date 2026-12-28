@@ -75,7 +75,6 @@ impl YtDlpProcessRunner {
 
         let mut cmd = background_command(ytdlp_bin);
         cmd.arg("--ignore-config");
-        cmd.arg("--no-playlist");
         cmd.arg("--no-colors");
         // With a redirected stdout, yt-dlp writes in the ANSI code page on
         // Windows (cp1252): accented titles and output paths would then reach
@@ -157,7 +156,7 @@ impl YtDlpProcessRunner {
                 }
 
                 // Check for [POLYSAVER_META] line (from --print before_dl:...)
-                if trimmed.contains("[POLYSAVER_META]")
+                if trimmed.starts_with("[POLYSAVER_META]")
                     && let Some(meta) = parse_polysaver_meta_line(&trimmed)
                 {
                     let mut agg_lock = aggregator_ref.lock().await;
@@ -177,7 +176,7 @@ impl YtDlpProcessRunner {
                 }
 
                 // Check for [POLYSAVER_PROGRESS] line
-                if trimmed.contains("[POLYSAVER_PROGRESS]") {
+                if trimmed.starts_with("[POLYSAVER_PROGRESS]") {
                     if let Some((stream_id, parsed, status_finished)) =
                         parse_polysaver_progress_line_with_stream(&trimmed)
                     {
@@ -297,9 +296,9 @@ impl YtDlpProcessRunner {
 
 /// Terminates the child process and every process it spawned.
 ///
-/// yt-dlp runs ffmpeg as a subprocess during muxing. Since the child is started
-/// in its own process group (Unix), signalling the group kills both; on Windows
-/// only the direct child is terminated, which is documented behaviour there.
+/// yt-dlp runs ffmpeg as a subprocess during muxing. Killing only the direct
+/// child would leave ffmpeg running after a cancellation, so Unix signals the
+/// whole process group and Windows terminates the process tree with `taskkill`.
 async fn terminate_process_group(child: &mut tokio::process::Child) {
     #[cfg(unix)]
     {
@@ -313,7 +312,23 @@ async fn terminate_process_group(child: &mut tokio::process::Child) {
         }
     }
 
-    // Fallback (and Windows path): kill the direct child only.
+    #[cfg(windows)]
+    {
+        if let Some(pid) = child.id() {
+            let status = background_command("taskkill")
+                .args(["/F", "/T", "/PID", &pid.to_string()])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .await;
+            if status.is_ok_and(|s| s.success()) {
+                let _ = child.wait().await;
+                return;
+            }
+        }
+    }
+
+    // Fallback when process-group/tree termination is unavailable.
     let _ = child.start_kill();
     let _ = child.wait().await;
 }

@@ -29,6 +29,10 @@ tauri-plugin-single-instance = { workspace = true }
 tauri-plugin-notification = { workspace = true }
 base64 = { workspace = true }
 reqwest = { workspace = true }
+keepawake = "0.6.1"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Graphics_Dwm"] }
 
 [build-dependencies]
 tauri-build = { workspace = true }

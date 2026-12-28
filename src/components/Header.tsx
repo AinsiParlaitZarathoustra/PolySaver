@@ -30,6 +30,13 @@ interface HeaderProps {
   onOpenUpdate?: () => void;
 }
 
+function isMacOs(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const platform = navigator.platform || '';
+  return /mac/i.test(platform) || /macintosh|mac os x/i.test(ua);
+}
+
 function invokeWindowAction(action: (win: ReturnType<typeof getCurrentWindow>) => Promise<void>) {
   try {
     void action(getCurrentWindow()).catch(() => {
@@ -47,6 +54,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenUpdate,
 }) => {
   const { t } = useTranslation();
+  const useNativeMacControls = isMacOs();
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -56,7 +64,9 @@ export const Header: React.FC<HeaderProps> = ({
       >
         <div
           data-tauri-drag-region
-          className="relative flex min-h-[72px] sm:min-h-[84px] items-center justify-end px-3 sm:px-5"
+          className={`relative flex min-h-[72px] sm:min-h-[84px] items-center justify-end pr-3 sm:pr-5 ${
+            useNativeMacControls ? 'pl-[88px]' : 'pl-3 sm:pl-5'
+          }`}
         >
           {/* Centered brand block: title + logo, enlarged and non-interactive so dragging passes through */}
           <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 flex items-center gap-3 sm:gap-4">
@@ -122,41 +132,45 @@ export const Header: React.FC<HeaderProps> = ({
               <TooltipContent>{t('header.preferencesTooltip')}</TooltipContent>
             </Tooltip>
 
-            <Separator orientation="vertical" className="mx-1 h-5" />
+            {!useNativeMacControls && (
+              <>
+                <Separator orientation="vertical" className="mx-1 h-5" />
 
-            {/* Frameless window controls (Windows / macOS) */}
-            <div className="flex items-center gap-0.5">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => invokeWindowAction((w) => w.minimize())}
-                aria-label={t('header.minimizeWindowAria')}
-                className="h-8 w-8 rounded-md text-muted-foreground hover:text-foreground"
-              >
-                <Minus className="h-4 w-4" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => invokeWindowAction((w) => w.toggleMaximize())}
-                aria-label={t('header.maximizeWindowAria')}
-                className="h-8 w-8 rounded-md text-muted-foreground hover:text-foreground"
-              >
-                <Square className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => invokeWindowAction((w) => w.close())}
-                aria-label={t('header.closeWindowAria')}
-                className="h-8 w-8 rounded-md text-muted-foreground hover:bg-destructive hover:text-destructive-foreground"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
+                {/* Frameless window controls (Windows / Linux only; macOS uses native traffic lights) */}
+                <div className="flex items-center gap-0.5">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => invokeWindowAction((w) => w.minimize())}
+                    aria-label={t('header.minimizeWindowAria')}
+                    className="h-8 w-8 rounded-md text-muted-foreground hover:text-foreground"
+                  >
+                    <Minus className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => invokeWindowAction((w) => w.toggleMaximize())}
+                    aria-label={t('header.maximizeWindowAria')}
+                    className="h-8 w-8 rounded-md text-muted-foreground hover:text-foreground"
+                  >
+                    <Square className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => invokeWindowAction((w) => w.close())}
+                    aria-label={t('header.closeWindowAria')}
+                    className="h-8 w-8 rounded-md text-muted-foreground hover:bg-destructive hover:text-destructive-foreground"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </header>

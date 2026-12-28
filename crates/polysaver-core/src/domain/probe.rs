@@ -82,6 +82,9 @@ pub struct ProbeResult {
     /// Available subtitle tracks for a single video; always empty for playlists.
     #[serde(default)]
     pub available_subtitles: Vec<SubtitleTrack>,
+    /// Whether the probed single video exposes chapter markers.
+    #[serde(default)]
+    pub has_chapters: bool,
     /// Whether this result describes a single item or a playlist.
     pub kind: MediaKind,
     /// Entries of a playlist; always empty for a single item.
@@ -112,6 +115,7 @@ impl ProbeResult {
             formats,
             available_video_qualities,
             available_subtitles: Vec::new(),
+            has_chapters: false,
             kind: MediaKind::Single,
             entries: Vec::new(),
             playlist_total: None,
@@ -123,6 +127,15 @@ impl ProbeResult {
     pub fn with_subtitles(mut self, subtitles: Vec<SubtitleTrack>) -> Self {
         if self.kind == MediaKind::Single {
             self.available_subtitles = subtitles;
+        }
+        self
+    }
+
+    /// Marks whether a single-item probe result exposes chapter markers.
+    #[must_use]
+    pub fn with_chapters(mut self, has_chapters: bool) -> Self {
+        if self.kind == MediaKind::Single {
+            self.has_chapters = has_chapters;
         }
         self
     }
@@ -149,6 +162,7 @@ impl ProbeResult {
             formats: Vec::new(),
             available_video_qualities: Vec::new(),
             available_subtitles: Vec::new(),
+            has_chapters: false,
             kind: MediaKind::Playlist,
             entries,
             playlist_total,

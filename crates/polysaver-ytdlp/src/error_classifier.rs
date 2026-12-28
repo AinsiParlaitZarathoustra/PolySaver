@@ -32,6 +32,13 @@ pub fn is_outdated_engine_message(text: &str) -> bool {
     OUTDATED_ENGINE_PATTERNS.iter().any(|p| lower.contains(p))
 }
 
+/// Returns whether stderr explicitly reports a missing/unsupported JS runtime.
+fn mentions_missing_js_runtime(lower: &str) -> bool {
+    lower.contains("no supported javascript runtime")
+        || lower.contains("javascript runtime could not be found")
+        || lower.contains("js runtime not found")
+}
+
 /// Classifies a process execution failure into structured `DownloadErrorDetails`.
 #[must_use]
 pub fn classify_ytdlp_error(
@@ -53,6 +60,16 @@ pub fn classify_ytdlp_error(
         || lower.contains("http error 504")
     {
         DownloadErrorCode::NetworkUnavailable
+    } else if lower.contains("no space left on device")
+        || lower.contains("disk full")
+        || lower.contains("not enough disk space")
+    {
+        DownloadErrorCode::DiskFull
+    } else if lower.contains("permission denied")
+        || lower.contains("read-only file system")
+        || lower.contains("access is denied")
+    {
+        DownloadErrorCode::OutputPermissionDenied
     } else if lower.contains("video unavailable")
         || lower.contains("this video has been removed")
         || lower.contains("private video")
@@ -60,11 +77,15 @@ pub fn classify_ytdlp_error(
         || lower.contains("blocked on copyright grounds")
         || lower.contains("premiere will begin")
         || lower.contains("this live stream has ended")
-        || lower.contains("does not exist")
+        || lower.contains("video does not exist")
         || lower.contains("playlist does not exist")
+        || lower.contains("channel does not exist")
+        || lower.contains("user does not exist")
         || lower.contains("this playlist is private")
+        || lower.contains("this playlist is inaccessible")
+        || lower.contains("video is inaccessible")
         || lower.contains("unviewable")
-        || lower.contains("inaccessible")
+        || lower.contains("drm protected")
     {
         DownloadErrorCode::VideoUnavailable
     } else if lower.contains("sign in to confirm your age")
@@ -76,6 +97,7 @@ pub fn classify_ytdlp_error(
     {
         DownloadErrorCode::AuthenticationRequired
     } else if lower.contains("http error 429")
+        || lower.contains("http error 403")
         || lower.contains("too many requests")
         || lower.contains("rate-limit")
         || lower.contains("rate limited")
@@ -87,19 +109,9 @@ pub fn classify_ytdlp_error(
         || lower.contains("no suitable format")
     {
         DownloadErrorCode::FormatNotAvailable
-    } else if lower.contains("no space left on device")
-        || lower.contains("disk full")
-        || lower.contains("not enough disk space")
-    {
-        DownloadErrorCode::DiskFull
-    } else if lower.contains("permission denied")
-        || lower.contains("read-only file system")
-        || lower.contains("access is denied")
-    {
-        DownloadErrorCode::OutputPermissionDenied
     } else if lower.contains("ffmpeg is not installed") || lower.contains("ffprobe not found") {
         DownloadErrorCode::FfmpegNotFound
-    } else if is_outdated_engine_message(&combined_stderr) {
+    } else if !mentions_missing_js_runtime(&lower) && is_outdated_engine_message(&combined_stderr) {
         DownloadErrorCode::YtdlpUpdateRequired
     } else if lower.contains("operation canceled") || lower.contains("interrupted by user") {
         DownloadErrorCode::DownloadCanceled
@@ -278,5 +290,42 @@ mod tests {
         let warning = "WARNING: Your yt-dlp version is older than 90 days, and it is strongly recommended to always use the latest version";
         assert!(is_outdated_engine_message(warning));
         assert!(!is_outdated_engine_message("[youtube] downloading video"));
+    }
+
+    #[test]
+    fn test_classifier_handles_js_runtime_drm_403_and_local_paths() {
+        let missing_js = vec![
+            "WARNING: No supported JavaScript runtime could be found".to_string(),
+            "ERROR: n challenge solving failed for player abc".to_string(),
+        ];
+        assert_ne!(
+            classify_ytdlp_error(Some(1), &missing_js, None).code,
+            DownloadErrorCode::YtdlpUpdateRequired
+        );
+
+        let local_missing = vec!["ERROR: target directory does not exist".to_string()];
+        assert_ne!(
+            classify_ytdlp_error(Some(1), &local_missing, None).code,
+            DownloadErrorCode::VideoUnavailable
+        );
+
+        let perm_and_missing =
+            vec!["ERROR: Permission denied: directory does not exist".to_string()];
+        assert_eq!(
+            classify_ytdlp_error(Some(1), &perm_and_missing, None).code,
+            DownloadErrorCode::OutputPermissionDenied
+        );
+
+        let drm = vec!["ERROR: This video is DRM protected".to_string()];
+        assert_eq!(
+            classify_ytdlp_error(Some(1), &drm, None).code,
+            DownloadErrorCode::VideoUnavailable
+        );
+
+        let forbidden = vec!["ERROR: HTTP Error 403: Forbidden".to_string()];
+        assert_eq!(
+            classify_ytdlp_error(Some(1), &forbidden, None).code,
+            DownloadErrorCode::RateLimited
+        );
     }
 }

@@ -23,6 +23,7 @@ import type {
   DownloadJobDto,
   DownloadPresetDto,
   DownloadProgressEvent,
+  HealthStatus,
   ProbeResult,
   UpdateInfo,
 } from '../ipc/contracts';
@@ -77,6 +78,7 @@ export const App: React.FC = () => {
   const [toastSeverity, setToastSeverity] = useState<'success' | 'error' | 'warning'>('success');
   const [warningToast, setWarningToast] = useState<{ code: string; message: string } | null>(null);
   const [isUpdatingEngine, setIsUpdatingEngine] = useState<boolean>(false);
+  const [healthStatus, setHealthStatus] = useState<HealthStatus | null>(null);
   const [jsRuntimeDialogOpen, setJsRuntimeDialogOpen] = useState<boolean>(false);
   // The setup prompt is offered at most once per session.
   const jsRuntimePromptedRef = useRef<boolean>(false);
@@ -386,6 +388,26 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  // Preload engine diagnostics on startup so Settings reflects detected
+  // yt-dlp, FFmpeg, and JS runtime immediately when opened.
+  useEffect(() => {
+    let isMounted = true;
+    const preloadHealth = async () => {
+      try {
+        const res = await defaultIpcClient.healthCheck();
+        if (isMounted && res) {
+          setHealthStatus((prev) => prev ?? res);
+        }
+      } catch {
+        // SettingsDrawer will retry when opened.
+      }
+    };
+    void preloadHealth();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   // Offer the JavaScript runtime once per session when none is usable.
   useEffect(() => {
     let isMounted = true;
@@ -483,6 +505,7 @@ export const App: React.FC = () => {
       chosenOutputDirectory?: string,
       selectedUrls?: string[],
       subtitleLanguage?: string,
+      embedChapters?: boolean,
     ) => {
       setIsSubmittingGuided(true);
       try {
@@ -506,6 +529,7 @@ export const App: React.FC = () => {
               outputDir,
               entries,
               probeResult?.title ?? '',
+              embedChapters,
             );
             setJobs((prev) => {
               const known = new Set(prev.map((j) => j.id));
@@ -529,6 +553,7 @@ export const App: React.FC = () => {
           chosenPreset,
           outputDir,
           subtitleLanguage,
+          embedChapters,
         );
         setJobs((prev) => {
           if (prev.some((j) => j.id === job.id)) return prev;
@@ -678,6 +703,7 @@ export const App: React.FC = () => {
           errorMessage={analyzeError}
           defaultPreset={settings.defaultPreset}
           defaultDownloadDirectory={settings.downloadDirectory}
+          defaultEmbedChapters={settings.embedChapters ?? false}
           onConfirmDownload={handleConfirmGuidedDownload}
           isSubmitting={isSubmittingGuided}
         />
@@ -713,6 +739,14 @@ export const App: React.FC = () => {
           onInstalled={() => {
             setToastSeverity('success');
             setToastMessage(t('jsRuntime.installed'));
+            void defaultIpcClient
+              .healthCheck()
+              .then((res) => {
+                if (res) setHealthStatus(res);
+              })
+              .catch(() => {
+                // SettingsDrawer refreshes health when opened.
+              });
           }}
         />
 
@@ -725,6 +759,8 @@ export const App: React.FC = () => {
           errorMessage={saveErrorMessage}
           onBrowseDirectory={(path) => defaultIpcClient.pickDirectory(path)}
           onOpenJsRuntimeSetup={() => setJsRuntimeDialogOpen(true)}
+          initialHealth={healthStatus}
+          onHealthChange={setHealthStatus}
         />
 
         {/* Bottom toast notification */}

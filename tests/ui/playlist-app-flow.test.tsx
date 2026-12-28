@@ -133,6 +133,7 @@ describe('Sprint 5: playlist mode end-to-end (App wiring)', () => {
           { url: 'https://www.youtube.com/watch?v=second222', position: 2 },
         ],
         'Ma playlist',
+        false,
       );
     });
 

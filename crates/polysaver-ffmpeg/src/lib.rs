@@ -323,6 +323,8 @@ impl MediaConverter for FfmpegConverter {
                     audio_input.to_string_lossy().to_string(),
                     "-map".to_string(),
                     "0:a:0".to_string(),
+                    "-map_chapters".to_string(),
+                    "0".to_string(),
                     "-vn".to_string(),
                     "-sn".to_string(),
                     "-dn".to_string(),
@@ -445,6 +447,9 @@ fn build_video_ffmpeg_args(
             "0:a:0?".to_string(),
         ]);
     }
+
+    // Preserve chapter markers embedded by yt-dlp when present.
+    args.extend(["-map_chapters".to_string(), "0".to_string()]);
 
     if let Some(s_idx) = subtitle_idx {
         args.extend(["-map".to_string(), format!("{s_idx}:s:0?")]);

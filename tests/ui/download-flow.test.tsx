@@ -375,6 +375,8 @@ describe('Sprint 7 Persistent History, Location Chooser, and UI Polish', () => {
       { format: 'mp4', videoQuality: 'p1080' },
       '~/Downloads/PolySaver',
       ['https://www.youtube.com/watch?v=second222'],
+      undefined,
+      false,
     );
 
     // "Deselect all" empties the selection again.

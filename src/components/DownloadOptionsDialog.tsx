@@ -60,11 +60,13 @@ interface DownloadOptionsDialogProps {
   errorMessage?: string | null;
   defaultPreset: DownloadPresetDto;
   defaultDownloadDirectory?: string;
+  defaultEmbedChapters?: boolean;
   onConfirmDownload: (
     preset: DownloadPresetDto,
     outputDirectory?: string,
     selectedUrls?: string[],
     subtitleLanguage?: string,
+    embedChapters?: boolean,
   ) => Promise<void>;
   isSubmitting?: boolean;
 }
@@ -168,6 +170,7 @@ export const DownloadOptionsDialog: React.FC<DownloadOptionsDialogProps> = ({
   errorMessage,
   defaultPreset,
   defaultDownloadDirectory = '',
+  defaultEmbedChapters = false,
   onConfirmDownload,
   isSubmitting = false,
 }) => {
@@ -188,6 +191,8 @@ export const DownloadOptionsDialog: React.FC<DownloadOptionsDialogProps> = ({
   // Single-video subtitle selection (disabled by default).
   const [subtitlesEnabled, setSubtitlesEnabled] = useState(false);
   const [subtitleLanguage, setSubtitleLanguage] = useState<string>('');
+  // Chapter embedding follows the user's Settings default for each guided download.
+  const [embedChapters, setEmbedChapters] = useState<boolean>(defaultEmbedChapters);
 
   // Safety net: if the dialog unmounts while an analysis is still running
   // (route/state change), make sure the process is aborted through onClose.
@@ -257,6 +262,7 @@ export const DownloadOptionsDialog: React.FC<DownloadOptionsDialogProps> = ({
       setSelectedDirectory(defaultDownloadDirectory);
       setSelectedUrls(new Set());
       setSubtitlesEnabled(false);
+      setEmbedChapters(defaultEmbedChapters);
       if (availableSubtitles.length > 0) {
         const preferred =
           availableSubtitles.find((s) =>
@@ -282,6 +288,7 @@ export const DownloadOptionsDialog: React.FC<DownloadOptionsDialogProps> = ({
     open,
     defaultPreset,
     defaultDownloadDirectory,
+    defaultEmbedChapters,
     videoQualities,
     probeResult,
     availableSubtitles,
@@ -320,7 +327,18 @@ export const DownloadOptionsDialog: React.FC<DownloadOptionsDialogProps> = ({
         !isPlaylistMode && category === 'video' && subtitlesEnabled && subtitleLanguage
           ? subtitleLanguage
           : undefined;
-      if (chosenSubtitleLanguage) {
+      const canConfigureChapters =
+        (isPlaylistMode && playlistEntries.length > 0) || Boolean(probeResult?.hasChapters);
+      const chosenEmbedChapters = canConfigureChapters ? embedChapters : undefined;
+      if (chosenEmbedChapters !== undefined) {
+        await onConfirmDownload(
+          chosenPreset,
+          selectedDirectory,
+          isPlaylistMode ? Array.from(selectedUrls) : undefined,
+          chosenSubtitleLanguage,
+          chosenEmbedChapters,
+        );
+      } else if (chosenSubtitleLanguage) {
         await onConfirmDownload(
           chosenPreset,
           selectedDirectory,
@@ -769,6 +787,28 @@ export const DownloadOptionsDialog: React.FC<DownloadOptionsDialogProps> = ({
                   </Tooltip>
                 </div>
               </div>
+
+              {/* Chapters option (follows Settings default when chapters are available) */}
+              {!isLoading &&
+                !errorMessage &&
+                ((isPlaylistMode && playlistEntries.length > 0) || probeResult?.hasChapters) && (
+                  <div className="flex items-center rounded-[10px] border border-border bg-muted/30 p-3">
+                    <label
+                      htmlFor="enable-chapters-checkbox"
+                      className="flex cursor-pointer items-center gap-2.5"
+                    >
+                      <Checkbox
+                        id="enable-chapters-checkbox"
+                        checked={embedChapters}
+                        disabled={isSubmitting}
+                        onCheckedChange={(checked) => setEmbedChapters(checked === true)}
+                      />
+                      <span className="text-sm font-medium text-foreground">
+                        {t('dialog.chaptersEnable')}
+                      </span>
+                    </label>
+                  </div>
+                )}
 
               {/* Subtitles option (single video only, when subtitles are available) */}
               {!isPlaylistMode &&

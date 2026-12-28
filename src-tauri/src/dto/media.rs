@@ -16,6 +16,8 @@ pub struct StartDownloadRequestDto {
     pub output_directory: Option<String>,
     #[serde(default)]
     pub subtitle_language: Option<String>,
+    #[serde(default)]
+    pub embed_chapters: Option<bool>,
 }
 
 /// Request DTO for downloading a selection of playlist entries.
@@ -30,6 +32,8 @@ pub struct StartPlaylistDownloadRequestDto {
     pub playlist_title: String,
     /// Entries the user checked. Each URL is re-validated server-side.
     pub entries: Vec<PlaylistEntrySelectionDto>,
+    #[serde(default)]
+    pub embed_chapters: Option<bool>,
 }
 
 /// One checked playlist entry: its URL and 1-based position in the playlist.
@@ -276,6 +280,9 @@ pub struct ProbeResultDto {
     /// Available subtitle tracks for a single video; always empty for playlists.
     #[serde(default)]
     pub available_subtitles: Vec<SubtitleTrackDto>,
+    /// Whether the probed single video exposes chapter markers.
+    #[serde(default)]
+    pub has_chapters: bool,
     /// `single` or `playlist`.
     pub kind: polysaver_core::domain::MediaKind,
     /// Always empty for a single item (retro-compatible shape).
@@ -302,6 +309,7 @@ impl From<&polysaver_core::domain::ProbeResult> for ProbeResultDto {
                 .iter()
                 .map(SubtitleTrackDto::from)
                 .collect(),
+            has_chapters: probe.has_chapters,
             kind: probe.kind,
             entries: probe.entries.iter().map(PlaylistEntryDto::from).collect(),
             playlist_total: probe.playlist_total,

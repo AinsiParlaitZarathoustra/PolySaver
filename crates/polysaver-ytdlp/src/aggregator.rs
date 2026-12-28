@@ -133,11 +133,10 @@ impl MultiStreamProgressAggregator {
                 current.total = Some(t);
                 current.is_estimate = false;
             }
-            if current.total.is_none() {
-                // Fall back to the estimate only when no exact total exists.
+            if current.total.is_none() || current.is_estimate {
+                // Fall back to the estimate only when no exact total exists, keeping
+                // the highest observed estimate to avoid regressions.
                 if let Some(t) = parsed.total_bytes_estimate.filter(|t| *t > 0) {
-                    // Estimates are not monotonic; keep the highest observed one
-                    // to avoid regressions in the computed percentage.
                     let keep = match current.total {
                         Some(p) if p >= t => Some(p),
                         _ => Some(t),
@@ -369,8 +368,9 @@ mod tests {
         let p2 = agg.feed_with_status(None, &progress(2_000_000, None, Some(6_000_000)), false);
         assert!(p2.percent.unwrap() >= first);
 
-        // Estimate grows again.
+        // Estimate grows again and replaces the smaller previous estimate.
         let p3 = agg.feed_with_status(None, &progress(3_000_000, None, Some(12_000_000)), false);
+        assert_eq!(p3.total_bytes, Some(12_000_000));
         assert!(p3.percent.unwrap() >= p2.percent.unwrap());
 
         // Downloaded bytes only increase.

@@ -238,15 +238,22 @@ fn build_probe_args(
 /// 1.2 s for a playlist or a channel, 2.3 s for a single video. `playlist_count` is
 /// not always available (it is `null` on `/@handle/videos`, where the total is
 /// unknown to the extractor), so it must stay optional.
-fn build_detect_args(url: &MediaUrl) -> Vec<String> {
-    vec![
+fn build_detect_args(
+    url: &MediaUrl,
+    cookies: Option<CookiesBrowser>,
+    js_runtime: Option<&JsRuntimeSpec>,
+) -> Vec<String> {
+    let mut args = vec![
         "--dump-single-json".to_string(),
         "--no-warnings".to_string(),
         "--flat-playlist".to_string(),
         "--playlist-items".to_string(),
         "0".to_string(),
-        url.as_str().to_string(),
-    ]
+    ];
+    push_cookies_from_browser_arg(&mut args, cookies);
+    push_js_runtime_arg(&mut args, js_runtime);
+    args.push(url.as_str().to_string());
+    args
 }
 
 /// Interprets a `-J` document as "playlist / not a playlist".
@@ -493,6 +500,7 @@ impl MediaProvider for YtDlpDownloader {
         }
 
         let available_subtitles = extract_available_subtitles(&parsed);
+        let has_chapters = parsed["chapters"].as_array().is_some_and(|c| !c.is_empty());
 
         Ok(ProbeResult::new(
             url.clone(),
@@ -502,7 +510,8 @@ impl MediaProvider for YtDlpDownloader {
             uploader,
             formats,
         )
-        .with_subtitles(available_subtitles))
+        .with_subtitles(available_subtitles)
+        .with_chapters(has_chapters))
     }
 }
 
@@ -523,7 +532,11 @@ impl PlaylistDetector for YtDlpDownloader {
         let ffmpeg_bin = self.resolver.resolve_ffmpeg().await.ok().map(|r| r.path);
 
         let temp_dir = std::env::temp_dir();
-        let args = build_detect_args(url);
+        let args = build_detect_args(
+            url,
+            self.cookies_from_browser().await,
+            self.js_runtime().await.as_ref(),
+        );
 
         let run_result = YtDlpProcessRunner::run(
             &binary,
@@ -590,11 +603,22 @@ impl MediaDownloader for YtDlpDownloader {
             PROGRESS_TEMPLATE.to_string(),
             "--print".to_string(),
             "after_move:[POLYSAVER_OUTPUT] %(filepath)s".to_string(),
-            // One job, one video: if an URL still resolves to a listing (a
-            // shape the detection missed), take its first item rather than
-            // writing many videos over the same output name.
+            // One job, one video: even if the URL combines a video and a list
+            // (`watch?v=...&list=...`), download only the targeted video.
+            "--no-playlist".to_string(),
             "--playlist-items".to_string(),
             "1".to_string(),
+            // Faster HLS/DASH segment transfers and built-in network resilience.
+            "--concurrent-fragments".to_string(),
+            "4".to_string(),
+            "--retries".to_string(),
+            "5".to_string(),
+            "--fragment-retries".to_string(),
+            "5".to_string(),
+            "--retry-sleep".to_string(),
+            "linear=1::2".to_string(),
+            "--socket-timeout".to_string(),
+            "30".to_string(),
             // A missing or failed thumbnail is only a warning for yt-dlp.
             "--write-thumbnail".to_string(),
             "--output".to_string(),
@@ -603,17 +627,23 @@ impl MediaDownloader for YtDlpDownloader {
 
         if let Some(ref sub_lang) = request.subtitle_language
             && matches!(request.preset, DownloadPreset::Video { .. })
+            && !sub_lang.trim().is_empty()
+            && !sub_lang.trim().starts_with('-')
         {
             download_args.extend([
                 "--write-subs".to_string(),
                 "--write-auto-subs".to_string(),
                 "--sub-langs".to_string(),
-                sub_lang.clone(),
+                sub_lang.trim().to_string(),
                 "--sub-format".to_string(),
                 "srt/vtt/best".to_string(),
                 "--output".to_string(),
                 format!("subtitle:{}", sub_template.to_string_lossy()),
             ]);
+        }
+
+        if request.embed_chapters {
+            download_args.push("--embed-chapters".to_string());
         }
 
         push_cookies_from_browser_arg(&mut download_args, self.cookies_from_browser().await);
@@ -823,10 +853,10 @@ fn extract_available_subtitles(parsed: &serde_json::Value) -> Vec<SubtitleTrack>
     tracks
 }
 
-/// Finds the first subtitle file written by yt-dlp into `sub_dir`.
+/// Finds the best subtitle file written by yt-dlp into `sub_dir` deterministically.
 async fn find_downloaded_subtitle(sub_dir: &Path) -> Option<PathBuf> {
     let mut read_dir = tokio::fs::read_dir(sub_dir).await.ok()?;
-    let mut best: Option<PathBuf> = None;
+    let mut candidates: Vec<PathBuf> = Vec::new();
     while let Ok(Some(entry)) = read_dir.next_entry().await {
         let path = entry.path();
         if !path.is_file() {
@@ -837,15 +867,19 @@ async fn find_downloaded_subtitle(sub_dir: &Path) -> Option<PathBuf> {
             .and_then(|s| s.to_str())
             .map(str::to_ascii_lowercase);
         if matches!(ext.as_deref(), Some("srt" | "vtt" | "ass" | "ssa")) {
-            if ext.as_deref() == Some("srt") {
-                return Some(path);
-            }
-            if best.is_none() {
-                best = Some(path);
-            }
+            candidates.push(path);
         }
     }
-    best
+    candidates.sort();
+    candidates
+        .iter()
+        .find(|p| {
+            p.extension()
+                .and_then(|s| s.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("srt"))
+        })
+        .cloned()
+        .or_else(|| candidates.into_iter().next())
 }
 
 /// Upper bound for the thumbnail conversion; it normally takes milliseconds.
@@ -1029,10 +1063,19 @@ mod tests {
     #[test]
     fn test_detect_args_request_the_envelope_only() {
         let url = MediaUrl::parse("https://www.youtube.com/watch?v=abc").unwrap();
-        let args = build_detect_args(&url);
+        let runtime = JsRuntimeSpec {
+            name: "deno",
+            path: "/opt/homebrew/bin/deno".to_string(),
+        };
+        let args = build_detect_args(&url, Some(CookiesBrowser::Firefox), Some(&runtime));
 
         assert!(args.iter().any(|a| a == "--dump-single-json"));
         assert!(args.iter().any(|a| a == "--flat-playlist"));
+        assert!(!args.iter().any(|a| a == "--no-playlist"));
+        assert!(args.iter().any(|a| a == "--cookies-from-browser"));
+        assert!(args.iter().any(|a| a == "firefox"));
+        assert!(args.iter().any(|a| a == "--js-runtimes"));
+        assert!(args.iter().any(|a| a == "deno:/opt/homebrew/bin/deno"));
 
         // An empty selection: the listing metadata is fetched, no entry resolved.
         let items_index = args

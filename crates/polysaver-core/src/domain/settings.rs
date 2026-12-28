@@ -11,14 +11,14 @@ pub const SETTINGS_SCHEMA_VERSION: u32 = 1;
 
 /// Release channel of the yt-dlp engine.
 ///
-/// Upstream recommends nightly builds to regular users because YouTube fixes
-/// land there faster, but stable remains the default for predictability.
+/// Only the stable channel is supported. Legacy `settings.json` files that
+/// stored `"nightly"` still deserialize cleanly as [`EngineChannel::Stable`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum EngineChannel {
     #[default]
+    #[serde(alias = "nightly")]
     Stable,
-    Nightly,
 }
 
 impl EngineChannel {
@@ -27,7 +27,6 @@ impl EngineChannel {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Stable => "stable",
-            Self::Nightly => "nightly",
         }
     }
 }
@@ -85,6 +84,7 @@ pub struct AppSettings {
     cookies_from_browser: Option<CookiesBrowser>,
     engine_channel: EngineChannel,
     notifications_enabled: bool,
+    embed_chapters: bool,
 }
 
 impl AppSettings {
@@ -132,7 +132,15 @@ impl AppSettings {
             cookies_from_browser: None,
             engine_channel: EngineChannel::default(),
             notifications_enabled: true,
+            embed_chapters: false,
         })
+    }
+
+    /// Sets whether chapters should be embedded when available.
+    #[must_use]
+    pub fn with_embed_chapters(mut self, enabled: bool) -> Self {
+        self.embed_chapters = enabled;
+        self
     }
 
     /// Sets whether desktop OS notifications are enabled.
@@ -206,6 +214,12 @@ impl AppSettings {
     pub const fn notifications_enabled(&self) -> bool {
         self.notifications_enabled
     }
+
+    /// Whether media chapters should be embedded when available (false by default).
+    #[must_use]
+    pub const fn embed_chapters(&self) -> bool {
+        self.embed_chapters
+    }
 }
 
 /// Raw DTO for untrusted deserialization.
@@ -226,6 +240,8 @@ pub struct AppSettingsDto {
     pub engine_channel: EngineChannel,
     #[serde(default = "default_notifications_enabled")]
     pub notifications_enabled: bool,
+    #[serde(default)]
+    pub embed_chapters: bool,
     /// Schema version of the persisted document; 0 means "written before versioning".
     #[serde(default)]
     pub schema_version: u32,
@@ -241,6 +257,7 @@ impl From<&AppSettings> for AppSettingsDto {
             cookies_from_browser: settings.cookies_from_browser(),
             engine_channel: settings.engine_channel(),
             notifications_enabled: settings.notifications_enabled(),
+            embed_chapters: settings.embed_chapters(),
             schema_version: SETTINGS_SCHEMA_VERSION,
         }
     }
@@ -255,7 +272,8 @@ impl TryFrom<AppSettingsDto> for AppSettings {
             Self::new(dto.download_directory, dto.theme_mode, preset, dto.language)?
                 .with_cookies_from_browser(dto.cookies_from_browser)
                 .with_engine_channel(dto.engine_channel)
-                .with_notifications_enabled(dto.notifications_enabled),
+                .with_notifications_enabled(dto.notifications_enabled)
+                .with_embed_chapters(dto.embed_chapters),
         )
     }
 }

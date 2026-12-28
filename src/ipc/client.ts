@@ -95,6 +95,7 @@ export interface IpcClient {
     preset?: DownloadPresetDto,
     outputDirectory?: string,
     subtitleLanguage?: string,
+    embedChapters?: boolean,
   ): Promise<DownloadJobDto>;
   /**
    * Starts one job per selected playlist entry.
@@ -108,6 +109,7 @@ export interface IpcClient {
     outputDirectory: string | undefined,
     entries: PlaylistEntrySelection[],
     playlistTitle: string,
+    embedChapters?: boolean,
   ): Promise<DownloadJobDto[]>;
   listDownloads(): Promise<DownloadJobDto[]>;
   cancelDownload(downloadId: string): Promise<DownloadJobDto>;
@@ -202,10 +204,11 @@ export class TauriIpcClient implements IpcClient {
     preset?: DownloadPresetDto,
     outputDirectory?: string,
     subtitleLanguage?: string,
+    embedChapters?: boolean,
   ): Promise<DownloadJobDto> {
     try {
       return await invoke<DownloadJobDto>('start_download', {
-        request: { url, preset, outputDirectory, subtitleLanguage },
+        request: { url, preset, outputDirectory, subtitleLanguage, embedChapters },
       });
     } catch (err) {
       throw normalizeIpcError(err);
@@ -218,10 +221,11 @@ export class TauriIpcClient implements IpcClient {
     outputDirectory: string | undefined,
     entries: PlaylistEntrySelection[],
     playlistTitle: string,
+    embedChapters?: boolean,
   ): Promise<DownloadJobDto[]> {
     try {
       return await invoke<DownloadJobDto[]>('start_playlist_download', {
-        request: { url, preset, outputDirectory, entries, playlistTitle },
+        request: { url, preset, outputDirectory, entries, playlistTitle, embedChapters },
       });
     } catch (err) {
       throw normalizeIpcError(err);

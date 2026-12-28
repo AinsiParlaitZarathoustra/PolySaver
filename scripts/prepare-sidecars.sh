@@ -251,8 +251,8 @@ EOF
         # Pinned upstream autobuild. BtbN prunes old tags, so a pinned tag can
         # disappear: when this URL 404s, pick the newest autobuild-* tag and refresh
         # both the filename and the hash from that release's checksums.sha256.
-        FFMPEG_ZIP_URL="https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-12-02-15-56/ffmpeg-n9.1-7-gb19b76de55-win64-gpl-9.1.zip"
-        FFMPEG_ZIP_SHA256="55d94aedd8f23505e27cd1bb91644fa21f6efdfeee0e087b424543e1420cb7cf"
+        FFMPEG_ZIP_URL="https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-27-12-42/ffmpeg-n9.1-63-g97bfcd7fe3-win64-gpl-9.1.zip"
+        FFMPEG_ZIP_SHA256="44c78b662521feb6e7251719b351f158302cd79830b9286dadcc6355c8fcbb7f"
 
         # 1. yt-dlp.exe
         echo "[DOWNLOADING] yt-dlp.exe ${YTDLP_VERSION} for Windows x64..."
@@ -289,8 +289,8 @@ EOF
         # Pinned upstream autobuild. BtbN prunes old tags, so a pinned tag can
         # disappear: when this URL 404s, pick the newest autobuild-* tag and refresh
         # both the filename and the hash from that release's checksums.sha256.
-        FFMPEG_TAR_URL="https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-12-02-15-56/ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-9.1.tar.xz"
-        FFMPEG_TAR_SHA256="900dc7b96a32cc496324da075a03a99bb01fb59853a014e8d5ed7165cd064659"
+        FFMPEG_TAR_URL="https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-27-12-42/ffmpeg-n9.1-63-g97bfcd7fe3-linux64-gpl-9.1.tar.xz"
+        FFMPEG_TAR_SHA256="a6ed69a1035b983c6944a29adb93344f31040953baac9f841c179491737187dc"
 
         # 1. yt-dlp
         echo "[DOWNLOADING] yt-dlp ${YTDLP_VERSION} for Linux x64..."

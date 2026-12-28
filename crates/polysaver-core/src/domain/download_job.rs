@@ -135,6 +135,7 @@ pub struct DownloadJob {
     retry_count: u8,
     playlist: Option<PlaylistMembership>,
     subtitle_language: Option<String>,
+    embed_chapters: bool,
 }
 
 impl DownloadJob {
@@ -158,7 +159,17 @@ impl DownloadJob {
             retry_count: 0,
             playlist: None,
             subtitle_language: None,
+            embed_chapters: false,
         }
+    }
+
+    #[must_use]
+    pub const fn embed_chapters(&self) -> bool {
+        self.embed_chapters
+    }
+
+    pub fn set_embed_chapters(&mut self, embed: bool) {
+        self.embed_chapters = embed;
     }
 
     #[must_use]

@@ -23,6 +23,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -49,7 +50,6 @@ import {
 import type {
   AppSettingsDto,
   CookiesBrowser,
-  EngineChannel,
   EngineUpdateStatusDto,
   HealthStatus,
   Language,
@@ -72,6 +72,10 @@ interface SettingsDrawerProps {
   onBrowseDirectory?: (defaultPath?: string) => Promise<string | null>;
   /** Allows reopening the JavaScript runtime setup dialog from diagnostics. */
   onOpenJsRuntimeSetup?: () => void;
+  /** Preloaded engine health status from app startup. */
+  initialHealth?: HealthStatus | null;
+  /** Keeps the app-level health cache synchronized after refreshes. */
+  onHealthChange?: (health: HealthStatus) => void;
 }
 
 const COOKIES_NONE_VALUE = '__none__';
@@ -91,6 +95,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   errorMessage,
   onBrowseDirectory,
   onOpenJsRuntimeSetup,
+  initialHealth,
+  onHealthChange,
 }) => {
   const { t, i18n } = useTranslation();
 
@@ -111,7 +117,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     mp3Quality: settings.defaultPreset.mp3Quality ?? 'k320',
   });
 
-  const [health, setHealth] = useState<HealthStatus | null>(null);
+  const [health, setHealth] = useState<HealthStatus | null>(initialHealth ?? null);
   const [loadingHealth, setLoadingHealth] = useState(false);
   const [browseError, setBrowseError] = useState<string | null>(null);
   const [engineStatus, setEngineStatus] = useState<EngineUpdateStatusDto | null>(null);
@@ -120,6 +126,15 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   const [engineUpdateError, setEngineUpdateError] = useState<string | null>(null);
   const [engineUpdateDone, setEngineUpdateDone] = useState(false);
   const [healthError, setHealthError] = useState(false);
+  const healthRequestIdRef = useRef(0);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   // Derive active category from current preset
   const isAudio =
@@ -128,10 +143,17 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   const category = isAudio ? 'audio' : 'video';
 
   useEffect(() => {
+    if (initialHealth) {
+      setHealth((prev) => prev ?? initialHealth);
+    }
+  }, [initialHealth]);
+
+  useEffect(() => {
     if (open) {
       setBrowseError(null);
       void fetchHealth();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   // Keep session memory updated
@@ -153,21 +175,32 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   }, [settings.defaultPreset]);
 
   const fetchHealth = async () => {
+    const requestId = ++healthRequestIdRef.current;
     setLoadingHealth(true);
     setHealthError(false);
     try {
       const res = await defaultIpcClient.healthCheck();
-      setHealth(res);
+      if (!isMountedRef.current || requestId !== healthRequestIdRef.current) return;
+      if (res) {
+        setHealth(res);
+        onHealthChange?.(res);
+      }
       try {
         const engine = await defaultIpcClient.checkEngineUpdate();
+        if (!isMountedRef.current || requestId !== healthRequestIdRef.current) return;
         setEngineStatus(engine);
       } catch {
+        if (!isMountedRef.current || requestId !== healthRequestIdRef.current) return;
         setEngineStatus(null);
       }
     } catch {
+      if (!isMountedRef.current || requestId !== healthRequestIdRef.current) return;
       setHealthError(true);
+      setEngineStatus(null);
     } finally {
-      setLoadingHealth(false);
+      if (isMountedRef.current && requestId === healthRequestIdRef.current) {
+        setLoadingHealth(false);
+      }
     }
   };
 
@@ -205,13 +238,6 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     } finally {
       setIsRollingBackEngine(false);
     }
-  };
-
-  const handleEngineChannelChange = (channel: EngineChannel) => {
-    onUpdateSettings({ engineChannel: channel }, true);
-    setTimeout(() => {
-      void fetchHealth();
-    }, 0);
   };
 
   const handleCookiesChange = (value: string) => {
@@ -630,6 +656,28 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     )}
                   </>
                 )}
+
+                <label
+                  htmlFor="settings-embed-chapters-checkbox"
+                  className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border bg-muted/30 p-3"
+                >
+                  <Checkbox
+                    id="settings-embed-chapters-checkbox"
+                    checked={settings.embedChapters ?? false}
+                    onCheckedChange={(checked) =>
+                      onUpdateSettings({ embedChapters: checked === true }, true)
+                    }
+                    className="mt-0.5"
+                  />
+                  <div className="space-y-0.5">
+                    <span className="block text-sm font-medium leading-none text-foreground">
+                      {t('settings.chapters.label')}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {t('settings.chapters.helperText')}
+                    </span>
+                  </div>
+                </label>
               </div>
             </div>
 
@@ -707,23 +755,41 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                           {t('engine.outdatedTitle')}
                         </Badge>
                       )}
-                      <Badge
-                        variant="outline"
-                        className={
-                          health?.ytdlp.isReady
-                            ? 'shrink-0 gap-1 border-emerald-500/60 text-xs text-emerald-600 dark:text-emerald-400'
-                            : 'shrink-0 gap-1 border-destructive/60 text-xs text-destructive'
-                        }
-                      >
-                        {health?.ytdlp.isReady ? (
-                          <CheckCircle2 className="h-3 w-3" />
-                        ) : (
+                      {health ? (
+                        <Badge
+                          variant="outline"
+                          className={
+                            health.ytdlp.isReady
+                              ? 'shrink-0 gap-1 border-emerald-500/60 text-xs text-emerald-600 dark:text-emerald-400'
+                              : 'shrink-0 gap-1 border-destructive/60 text-xs text-destructive'
+                          }
+                        >
+                          {health.ytdlp.isReady ? (
+                            <CheckCircle2 className="h-3 w-3" />
+                          ) : (
+                            <AlertCircle className="h-3 w-3" />
+                          )}
+                          {health.ytdlp.isReady
+                            ? t('settings.diagnostics.ready')
+                            : t('settings.diagnostics.unavailable')}
+                        </Badge>
+                      ) : healthError ? (
+                        <Badge
+                          variant="outline"
+                          className="shrink-0 gap-1 border-destructive/60 text-xs text-destructive"
+                        >
                           <AlertCircle className="h-3 w-3" />
-                        )}
-                        {health?.ytdlp.isReady
-                          ? t('settings.diagnostics.ready')
-                          : t('settings.diagnostics.unavailable')}
-                      </Badge>
+                          {t('settings.diagnostics.unavailable')}
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="shrink-0 gap-1 border-border text-xs text-muted-foreground"
+                        >
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                          {t('settings.diagnostics.checking')}
+                        </Badge>
+                      )}
                     </div>
                   </div>
 
@@ -746,28 +812,6 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                       </Button>
                     </div>
                   )}
-
-                  {/* Release channel selector */}
-                  <div className="mt-2.5 flex items-center justify-between gap-3">
-                    <Label
-                      htmlFor="engine-channel-select"
-                      className="shrink-0 text-xs text-muted-foreground"
-                    >
-                      {t('engine.channelLabel')}
-                    </Label>
-                    <Select
-                      value={settings.engineChannel ?? 'stable'}
-                      onValueChange={(v) => handleEngineChannelChange(v as EngineChannel)}
-                    >
-                      <SelectTrigger id="engine-channel-select" className="h-8 w-[150px] text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="stable">{t('engine.channelStable')}</SelectItem>
-                        <SelectItem value="nightly">{t('engine.channelNightly')}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
 
                   {engineStatus?.canRollback && (
                     <div className="mt-2">
@@ -883,23 +927,41 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         </span>
                       )}
                     </div>
-                    <Badge
-                      variant="outline"
-                      className={
-                        health?.ffmpeg.isReady
-                          ? 'shrink-0 gap-1 border-emerald-500/60 text-xs text-emerald-600 dark:text-emerald-400'
-                          : 'shrink-0 gap-1 border-destructive/60 text-xs text-destructive'
-                      }
-                    >
-                      {health?.ffmpeg.isReady ? (
-                        <CheckCircle2 className="h-3 w-3" />
-                      ) : (
+                    {health ? (
+                      <Badge
+                        variant="outline"
+                        className={
+                          health.ffmpeg.isReady
+                            ? 'shrink-0 gap-1 border-emerald-500/60 text-xs text-emerald-600 dark:text-emerald-400'
+                            : 'shrink-0 gap-1 border-destructive/60 text-xs text-destructive'
+                        }
+                      >
+                        {health.ffmpeg.isReady ? (
+                          <CheckCircle2 className="h-3 w-3" />
+                        ) : (
+                          <AlertCircle className="h-3 w-3" />
+                        )}
+                        {health.ffmpeg.isReady
+                          ? t('settings.diagnostics.ready')
+                          : t('settings.diagnostics.unavailable')}
+                      </Badge>
+                    ) : healthError ? (
+                      <Badge
+                        variant="outline"
+                        className="shrink-0 gap-1 border-destructive/60 text-xs text-destructive"
+                      >
                         <AlertCircle className="h-3 w-3" />
-                      )}
-                      {health?.ffmpeg.isReady
-                        ? t('settings.diagnostics.ready')
-                        : t('settings.diagnostics.unavailable')}
-                    </Badge>
+                        {t('settings.diagnostics.unavailable')}
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className="shrink-0 gap-1 border-border text-xs text-muted-foreground"
+                      >
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        {t('settings.diagnostics.checking')}
+                      </Badge>
+                    )}
                   </div>
                 </Card>
 
@@ -914,14 +976,14 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                         <span className="truncate text-xs text-muted-foreground">
                           {health.jsRuntime.kind ?? ''} {health.jsRuntime.version}
                         </span>
-                      ) : (
+                      ) : health ? (
                         <span className="truncate text-xs text-muted-foreground">
                           {t('engine.jsRuntimeMissing')}
                         </span>
-                      )}
+                      ) : null}
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
-                      {!health?.jsRuntime?.isReady && (
+                      {health && !health.jsRuntime?.isReady && (
                         <Button
                           type="button"
                           size="sm"
@@ -932,23 +994,41 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                           {t('engine.jsRuntimeSetupButton')}
                         </Button>
                       )}
-                      <Badge
-                        variant="outline"
-                        className={
-                          health?.jsRuntime?.isReady
-                            ? 'shrink-0 gap-1 border-emerald-500/60 text-xs text-emerald-600 dark:text-emerald-400'
-                            : 'shrink-0 gap-1 border-amber-500/60 text-xs text-amber-600 dark:text-amber-400'
-                        }
-                      >
-                        {health?.jsRuntime?.isReady ? (
-                          <CheckCircle2 className="h-3 w-3" />
-                        ) : (
+                      {health ? (
+                        <Badge
+                          variant="outline"
+                          className={
+                            health.jsRuntime?.isReady
+                              ? 'shrink-0 gap-1 border-emerald-500/60 text-xs text-emerald-600 dark:text-emerald-400'
+                              : 'shrink-0 gap-1 border-amber-500/60 text-xs text-amber-600 dark:text-amber-400'
+                          }
+                        >
+                          {health.jsRuntime?.isReady ? (
+                            <CheckCircle2 className="h-3 w-3" />
+                          ) : (
+                            <AlertCircle className="h-3 w-3" />
+                          )}
+                          {health.jsRuntime?.isReady
+                            ? t('settings.diagnostics.ready')
+                            : t('settings.diagnostics.unavailable')}
+                        </Badge>
+                      ) : healthError ? (
+                        <Badge
+                          variant="outline"
+                          className="shrink-0 gap-1 border-destructive/60 text-xs text-destructive"
+                        >
                           <AlertCircle className="h-3 w-3" />
-                        )}
-                        {health?.jsRuntime?.isReady
-                          ? t('settings.diagnostics.ready')
-                          : t('settings.diagnostics.unavailable')}
-                      </Badge>
+                          {t('settings.diagnostics.unavailable')}
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="shrink-0 gap-1 border-border text-xs text-muted-foreground"
+                        >
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                          {t('settings.diagnostics.checking')}
+                        </Badge>
+                      )}
                     </div>
                   </div>
                 </Card>

@@ -36,13 +36,10 @@ use url::Url;
 
 /// Release channel of the yt-dlp engine.
 ///
-/// Upstream recommends nightly builds to regular users because YouTube fixes
-/// land there faster, but stable remains the default here for predictability.
-/// The channel is an internal constant, never a user-facing setting.
+/// Only the stable channel is supported.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum YtDlpChannel {
     Stable,
-    Nightly,
 }
 
 impl YtDlpChannel {
@@ -51,7 +48,6 @@ impl YtDlpChannel {
     pub const fn repo(self) -> &'static str {
         match self {
             Self::Stable => "yt-dlp/yt-dlp",
-            Self::Nightly => "yt-dlp/yt-dlp-nightly-builds",
         }
     }
 
@@ -60,7 +56,6 @@ impl YtDlpChannel {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Stable => "stable",
-            Self::Nightly => "nightly",
         }
     }
 }
@@ -87,6 +82,23 @@ pub struct EngineUpdateStatus {
 pub struct EngineUpdateOutcome {
     pub installed_version: String,
     pub updated: bool,
+}
+
+/// Returns true when `tag` matches a stable calendar release (`YYYY.MM.DD`).
+///
+/// Legacy nightly tags have a fourth revision component (e.g.
+/// `2026.12.22.232701`) and must never leak into stable checks or offline
+/// fallbacks.
+fn is_stable_release_tag(tag: &str) -> bool {
+    let mut parts = tag.trim().split('.');
+    let mut count = 0usize;
+    for part in parts.by_ref() {
+        if part.is_empty() || !part.chars().all(|c| c.is_ascii_digit()) {
+            return false;
+        }
+        count += 1;
+    }
+    count == 3
 }
 
 /// Persisted anti-rate-limit cache of the last GitHub release lookup.
@@ -333,9 +345,12 @@ impl YtDlpUpdater {
         Ok(version)
     }
 
-    /// Returns a fresh cached tag, if any, without hitting the network.
+    /// Returns a fresh cached stable tag, if any, without hitting the network.
     fn fresh_cached_tag(&self, cached: &Option<UpdateCheckCache>) -> Option<String> {
         let entry = cached.as_ref()?;
+        if !is_stable_release_tag(&entry.tag_name) {
+            return None;
+        }
         let now = now_unix();
         if now.saturating_sub(entry.last_check_unix) < UPDATE_CHECK_TTL.as_secs() {
             Some(entry.tag_name.clone())
@@ -347,7 +362,10 @@ impl YtDlpUpdater {
     async fn load_cache(&self) -> Option<UpdateCheckCache> {
         let path = self.cache_file.as_ref()?;
         let raw = tokio::fs::read_to_string(path).await.ok()?;
-        serde_json::from_str(&raw).ok()
+        let entry: UpdateCheckCache = serde_json::from_str(&raw).ok()?;
+        // Discard legacy nightly cache entries so they cannot leak via either
+        // the fresh path or the offline/rate-limited fallback.
+        is_stable_release_tag(&entry.tag_name).then_some(entry)
     }
 
     async fn save_cache(&self, tag: &str) {
@@ -379,7 +397,7 @@ const ALLOWED_HOSTS: &[&str] = &[
 /// public-address DNS resolver, explicit User-Agent, bounded timeouts.
 pub(crate) fn build_download_client() -> Result<reqwest::Client, CoreError> {
     reqwest::Client::builder()
-        .user_agent("PolySaver/2.0 (+https://github.com/AinsiParlaitZarathoustra/PolySaver)")
+        .user_agent("PolySaver/3.1 (+https://github.com/AinsiParlaitZarathoustra/PolySaver)")
         .redirect(redirect::Policy::custom(|attempt| {
             if attempt.previous().len() >= MAX_REDIRECTS {
                 attempt.error("too many redirects during download")
@@ -804,6 +822,19 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  yt-dlp.exe
             tag_name: "2026.08.19".to_string(),
         });
         assert_eq!(updater.fresh_cached_tag(&stale), None);
+        let legacy_nightly = Some(UpdateCheckCache {
+            last_check_unix: now,
+            tag_name: "2026.12.22.232701".to_string(),
+        });
+        assert_eq!(updater.fresh_cached_tag(&legacy_nightly), None);
+        let non_numeric = Some(UpdateCheckCache {
+            last_check_unix: now,
+            tag_name: "foo.bar.baz".to_string(),
+        });
+        assert_eq!(updater.fresh_cached_tag(&non_numeric), None);
+        assert!(!is_stable_release_tag("2026.12.22.232701"));
+        assert!(!is_stable_release_tag("foo.bar.baz"));
+        assert!(is_stable_release_tag("2026.12.12"));
         assert_eq!(updater.fresh_cached_tag(&None), None);
     }
 
@@ -856,7 +887,8 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  yt-dlp.exe
             return;
         }
 
-        let dir = std::env::temp_dir().join(format!("polysaver_nightly_{}", uuid::Uuid::new_v4()));
+        let dir =
+            std::env::temp_dir().join(format!("polysaver_updater_e2e_{}", uuid::Uuid::new_v4()));
         tokio::fs::create_dir_all(&dir).await.unwrap();
 
         let updater = YtDlpUpdater::new(dir.clone(), Some(dir.join("cache.json"))).unwrap();

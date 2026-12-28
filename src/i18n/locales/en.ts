@@ -56,6 +56,7 @@ export const en: LocaleResource = {
     playlistNoSelection: 'Select at least one video',
     subtitlesEnable: 'Enable subtitles',
     subtitlesLanguage: 'Subtitle language',
+    chaptersEnable: 'Include chapters',
   },
   queue: {
     title: 'Download Queue',
@@ -132,6 +133,10 @@ export const en: LocaleResource = {
     defaultPreset: {
       label: 'Default format and quality',
     },
+    chapters: {
+      label: 'Include chapters',
+      helperText: 'Embed chapter markers when available in the media.',
+    },
     cookies: {
       label: 'Cookies',
       none: 'None',
@@ -145,6 +150,7 @@ export const en: LocaleResource = {
       label: 'Engines',
       ready: 'Ready',
       unavailable: 'Unavailable',
+      checking: 'Checking…',
     },
     notifications: {
       enabledTooltip: 'Notifications enabled',
@@ -219,10 +225,6 @@ export const en: LocaleResource = {
     upToDate: 'Engine is up to date',
     currentVersion: 'Current version',
     latestVersion: 'Latest version',
-    channelLabel: 'Channel',
-    channelStable: 'Stable',
-    channelNightly: 'Nightly',
-    channelHelp: 'Recommended channel in case of an outage.',
     rollbackButton: 'Previous version',
     rollbackFailed: 'Failed to revert to the previous version',
     diagnosticsFailed: 'Could not read engine status',

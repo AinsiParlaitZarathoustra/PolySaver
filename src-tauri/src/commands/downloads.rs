@@ -41,11 +41,12 @@ pub async fn start_download(
 
     let job = state
         .start_download_service
-        .start_download_with_subtitles(
+        .start_download_with_options(
             &request.url,
             preset,
             custom_output_dir,
             request.subtitle_language,
+            request.embed_chapters,
         )
         .await
         .map_err(IpcError::from)?;
@@ -91,7 +92,13 @@ pub async fn start_playlist_download(
 
     let jobs = state
         .start_download_service
-        .start_download_batch(items, &request.playlist_title, preset, custom_output_dir)
+        .start_download_batch_with_options(
+            items,
+            &request.playlist_title,
+            preset,
+            custom_output_dir,
+            request.embed_chapters,
+        )
         .await
         .map_err(IpcError::from)?;
 

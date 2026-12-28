@@ -477,11 +477,11 @@ fn test_settings_cookies_and_engine_channel() {
     )
     .unwrap()
     .with_cookies_from_browser(Some(CookiesBrowser::Firefox))
-    .with_engine_channel(EngineChannel::Nightly);
+    .with_engine_channel(EngineChannel::Stable);
 
     let dto = AppSettingsDto::from(&settings);
     assert_eq!(dto.cookies_from_browser, Some(CookiesBrowser::Firefox));
-    assert_eq!(dto.engine_channel, EngineChannel::Nightly);
+    assert_eq!(dto.engine_channel, EngineChannel::Stable);
     assert_eq!(dto.schema_version, 1);
 
     let round_tripped = AppSettings::try_from(dto).unwrap();
@@ -489,7 +489,13 @@ fn test_settings_cookies_and_engine_channel() {
         round_tripped.cookies_from_browser(),
         Some(CookiesBrowser::Firefox)
     );
-    assert_eq!(round_tripped.engine_channel(), EngineChannel::Nightly);
+    assert_eq!(round_tripped.engine_channel(), EngineChannel::Stable);
+
+    // Legacy nightly channel deserializes safely to stable.
+    assert_eq!(
+        serde_json::from_str::<EngineChannel>("\"nightly\"").unwrap(),
+        EngineChannel::Stable
+    );
 
     // Every supported browser serializes to the exact yt-dlp flag value.
     let names = [
@@ -943,6 +949,7 @@ fn test_app_settings_dto_try_from() {
         cookies_from_browser: None,
         engine_channel: polysaver_core::domain::EngineChannel::Stable,
         notifications_enabled: true,
+        embed_chapters: false,
         schema_version: 1,
     };
 

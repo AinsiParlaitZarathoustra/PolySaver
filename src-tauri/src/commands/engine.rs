@@ -78,7 +78,6 @@ impl EngineUpdater for TauriEngineUpdater {
 fn to_updater_channel(channel: EngineChannel) -> YtDlpChannel {
     match channel {
         EngineChannel::Stable => YtDlpChannel::Stable,
-        EngineChannel::Nightly => YtDlpChannel::Nightly,
     }
 }
 
@@ -152,7 +151,7 @@ pub async fn check_engine_update(
 }
 
 /// Returns the number of jobs that are not in a terminal state.
-fn active_job_count(jobs: &[polysaver_core::domain::DownloadJob]) -> usize {
+pub(crate) fn active_job_count(jobs: &[polysaver_core::domain::DownloadJob]) -> usize {
     jobs.iter()
         .filter(|job| {
             !matches!(

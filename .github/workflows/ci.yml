@@ -38,6 +38,9 @@ jobs:
       - name: Architectural boundaries
         run: npm run check:boundaries
 
+      - name: App icon sizing and centering
+        run: npm run check:icons
+
       - name: ESLint (max-warnings 0)
         run: npm run lint
 

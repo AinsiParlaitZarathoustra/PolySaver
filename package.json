@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "prepare:sidecars": "bash scripts/prepare-sidecars.sh",
-    "check:boundaries": "bash scripts/check-boundaries.sh"
+    "check:boundaries": "bash scripts/check-boundaries.sh",
+    "check:icons": "node scripts/check-icons.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",

@@ -24,11 +24,18 @@ Téléchargeur vidéo et audio sans publicité ni abonnement et **rapide 🚀**
 La version 3.1.0 rend PolySaver plus agréable sur macOS et Windows, et plus fiable pendant vos téléchargements.
 
 - Boutons de fenêtre natifs rétablis sur macOS, avec coins arrondis sur macOS et Windows 11
+- Icône macOS redimensionnée et recentrée pour s'aligner avec les autres applications du Dock
 - Les moteurs déjà installés s'affichent correctement dès l'ouverture des préférences
 - Suppression du canal nightly, pour des mises à jour plus simples et plus stables
 - Confirmation avant de fermer l'application pendant un téléchargement, et prévention de la mise en veille jusqu'à la fin
 - Téléchargements plus rapides et plus résistants aux petites coupures réseau
 - Option pour inclure les chapitres quand une vidéo en propose, avec meilleure détection des playlists
+
+## Aperçu
+
+| Fenêtre principale | Options de téléchargement | Qualités et sous-titres |
+| --- | --- | --- |
+| ![Fenêtre principale de PolySaver](./assets/screenshots/main-window.png) | ![Options de téléchargement](./assets/screenshots/download-options.png) | ![Qualités, dossier et sous-titres](./assets/screenshots/download-options-qualities.png) |
 
 ---
 

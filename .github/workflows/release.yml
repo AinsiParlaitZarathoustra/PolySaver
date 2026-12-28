@@ -90,6 +90,9 @@ jobs:
             fi
           done
 
+      - name: Verify app icon sizing and centering
+        run: node scripts/check-icons.mjs
+
       - name: Verify updater signing secret exists
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
